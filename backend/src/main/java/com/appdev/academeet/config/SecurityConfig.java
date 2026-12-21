@@ -61,7 +61,7 @@ public class SecurityConfig {
             .map(origin -> origin.trim().replaceAll("/+$", ""))
             .filter(origin -> !origin.isEmpty())
             .toList();
-        configuration.setAllowedOrigins(origins);
+        configuration.setAllowedOriginPatterns(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList(
             "Authorization", 

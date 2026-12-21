@@ -20,7 +20,7 @@ const api = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 15000,  // 15 second timeout
+  timeout: 35000,  // 35 second timeout (accommodates serverless cold starts)
 });
 
 // Track refresh state to prevent multiple simultaneous refresh attempts
