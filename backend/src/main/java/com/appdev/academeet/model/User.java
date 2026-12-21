@@ -7,7 +7,6 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.Lob;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
@@ -40,11 +39,9 @@ public class User {
     @Column(length = 500)
     private String bio;
 
-    @Lob
     @Column(name = "profile_image_url", columnDefinition = "TEXT")
     private String profileImageUrl;
 
-    @Lob
     @Column(name = "cover_image_url", columnDefinition = "TEXT")
     private String coverImageUrl;
 

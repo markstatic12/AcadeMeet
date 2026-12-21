@@ -1,0 +1,5 @@
+target/
+uploads/
+.mvn/
+src/main/resources/application-local.properties
+*.log

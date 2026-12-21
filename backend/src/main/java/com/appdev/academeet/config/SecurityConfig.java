@@ -1,6 +1,9 @@
 package com.appdev.academeet.config;
 
 import java.util.Arrays;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -23,6 +26,9 @@ import com.appdev.academeet.security.JwtAuthenticationFilter;
 @EnableWebSecurity
 public class SecurityConfig {
     
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:5174}")
+    private String allowedOrigins;
+
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
@@ -51,7 +57,11 @@ public class SecurityConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(Arrays.asList("http://localhost:5173"));
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+            .map(origin -> origin.trim().replaceAll("/+$", ""))
+            .filter(origin -> !origin.isEmpty())
+            .toList();
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(Arrays.asList(
             "Authorization", 
