@@ -1,0 +1,691 @@
+/* The home page starts by day and ends at night. `--u` is one unit of the street drawings; see authStage.css. */
+.home-hero {
+  --u: max(3px, 0.24vw);
+  --lift: 0px;
+  position: relative;
+  overflow: hidden;
+  background: theme('colors.brand.50');
+}
+
+/* The screen is laid out at full size, --wide across, then shrunk to fit the laptop. */
+.home-laptop {
+  --wide: 600;
+  --tall: 460;
+  --shrink: 0.54;
+  --cat: 150px;
+  position: relative;
+  align-self: end;
+  justify-self: center;
+  width: calc(var(--wide) * var(--shrink) * 1px);
+  margin: 108px 0 calc(4 * var(--u));
+  perspective: 1400px;
+}
+.home-lid {
+  position: relative;
+  box-sizing: content-box;
+  width: 100%;
+  height: calc(var(--tall) * var(--shrink) * 1px);
+  margin-left: -10px;
+  overflow: hidden;
+  border: 10px solid theme('colors.ink.DEFAULT');
+  border-radius: 20px 20px 0 0;
+  background: theme('colors.canvas');
+  transform-origin: 50% 100%;
+}
+/* Same shape as .nav-pill in layout/app.css. */
+.home-nav-pill {
+  border-radius: 24px 0 0 24px;
+}
+.home-screen {
+  display: flex;
+  width: calc(var(--wide) * 1px);
+  height: calc(var(--tall) * 1px);
+  overflow: hidden;
+  background: theme('colors.brand.700');
+  transform: scale(var(--shrink));
+  transform-origin: 0 0;
+}
+.home-deck {
+  position: relative;
+  height: 16px;
+  margin: 0 -44px;
+  border-radius: 4px 4px 16px 16px;
+  background: theme('colors.control');
+}
+.home-deck::after {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 96px;
+  height: 7px;
+  margin-left: -48px;
+  border-radius: 0 0 8px 8px;
+  background: theme('colors.ink.faint');
+  content: '';
+}
+.home-cat {
+  position: absolute;
+  bottom: calc(100% - 42px);
+  left: 50%;
+  width: var(--cat);
+  margin-left: calc(var(--cat) / -2);
+}
+/* Reading over the top of the screen. */
+.home-cat .cat-pupils {
+  transform: translateY(5px);
+}
+/* Over the edge of the lid, holding on to it. */
+.home-paw {
+  position: absolute;
+  top: -9px;
+  left: 50%;
+  width: 30px;
+  height: 27px;
+  border-radius: 9999px;
+  background: theme('colors.brand.400');
+}
+.home-paw.is-left {
+  margin-left: calc(var(--cat) * -0.68);
+}
+.home-paw.is-right {
+  margin-left: calc(var(--cat) * 0.68 - 30px);
+}
+
+.doodle {
+  overflow: visible;
+}
+.doodle path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-hero .doodle,
+.home-burst {
+  color: theme('colors.brand.400');
+}
+.home-burst {
+  position: absolute;
+  right: calc(100% - 6px);
+  bottom: calc(100% - 14px);
+  width: 30px;
+}
+@media (max-width: 767px) {
+  .home-burst {
+    right: auto;
+    bottom: calc(100% + 4px);
+    left: 0;
+  }
+}
+.home-hero .home-underline {
+  position: absolute;
+  top: 88%;
+  left: -1%;
+  width: 102%;
+  height: 0.34em;
+  color: #ffc95c;
+}
+.home-underline path {
+  stroke-width: 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.home-tilted {
+  transform: rotate(-6deg);
+}
+
+.home-pin {
+  position: absolute;
+  width: 13%;
+  min-width: 48px;
+  transform: translate(-50%, -100%);
+  transform-origin: 50% 100%;
+  border-radius: 9999px;
+  transition: width 200ms ease-out;
+}
+.home-pin.is-selected {
+  z-index: 1;
+  width: 20%;
+}
+
+.home-face {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+.home-says {
+  position: absolute;
+  right: 72%;
+  top: -12%;
+  padding: 6px 14px;
+  border-radius: 9999px 9999px 4px 9999px;
+  background: theme('colors.ink.DEFAULT');
+  color: theme('colors.white');
+  font-size: theme('fontSize.xs');
+  font-weight: 600;
+  white-space: nowrap;
+}
+.home-says.is-right {
+  right: auto;
+  left: 72%;
+  border-radius: 9999px 9999px 9999px 4px;
+}
+
+.home-question {
+  display: flex;
+  width: 100%;
+  min-height: 72px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  font-size: theme('fontSize.lg');
+  font-weight: 600;
+  text-align: left;
+  transition: color 200ms ease-out;
+}
+.home-question:hover,
+.home-question[aria-expanded='true'] {
+  color: theme('colors.brand.700');
+}
+.home-question-mark {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: theme('colors.brand.50');
+  color: theme('colors.brand.700');
+  transition:
+    transform 420ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    background-color 250ms ease-out,
+    color 250ms ease-out;
+}
+.home-question:hover .home-question-mark {
+  background: theme('colors.brand.100');
+}
+.home-question[aria-expanded='true'] .home-question-mark {
+  background: theme('colors.brand.600');
+  color: theme('colors.white');
+  transform: rotate(180deg);
+}
+/* From no rows to one: the only way to animate to the answer's own height. */
+.home-answer {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows 420ms cubic-bezier(0.3, 0.8, 0.3, 1),
+    visibility 0s 420ms;
+}
+.home-answer.is-open {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.home-answer > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.home-answer p {
+  opacity: 0;
+  transform: translateY(-14px);
+  transition:
+    opacity 180ms ease-out,
+    transform 420ms cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+.home-answer.is-open p {
+  opacity: 1;
+  transform: none;
+  transition-delay: 90ms, 0s;
+  transition-duration: 320ms, 420ms;
+}
+
+.home-features {
+  background: theme('colors.brand.100');
+}
+.home-features-view {
+  padding: 72px 0;
+}
+.home-cards {
+  display: grid;
+  gap: 24px;
+  margin-top: 32px;
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
+}
+.home-card {
+  padding: 12px;
+  border-radius: theme('borderRadius.xl');
+  background: theme('colors.surface');
+}
+.home-card-picture {
+  display: flex;
+  height: clamp(190px, 31svh, 290px);
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+  border-radius: theme('borderRadius.lg');
+}
+.home-walk {
+  display: none;
+}
+
+.home-night {
+  --u: clamp(2.4px, 0.36vw, 5.4px);
+  --lift: 0px;
+  position: relative;
+  min-height: 600px;
+  overflow: hidden;
+  border-radius: 44px 44px 0 0;
+  background: theme('colors.ink.DEFAULT');
+  color: theme('colors.white');
+}
+.home-house {
+  position: absolute;
+  right: 50%;
+  bottom: 0;
+  width: calc(139.2 * var(--u));
+  height: calc(88 * var(--u));
+  margin-right: calc(-69.6 * var(--u));
+  overflow: visible;
+}
+
+@media (min-width: 768px) {
+  .home-hero > div:last-child {
+    min-height: clamp(560px, calc(100dvh - 84px), 860px);
+  }
+  .home-laptop {
+    --tall: 560;
+    --shrink: 0.6;
+    margin: 96px 40px calc(4 * var(--u)) 0;
+  }
+  .home-night {
+    min-height: max(560px, calc(110 * var(--u)));
+  }
+  .home-house {
+    right: 4%;
+    margin-right: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .home-laptop {
+    --wide: 1240;
+    --tall: 769;
+    --shrink: 0.403;
+    --cat: 180px;
+    margin-top: 110px;
+  }
+}
+@media (min-width: 1280px) {
+  .home-laptop {
+    --shrink: 0.468;
+  }
+}
+@media (min-width: 1280px) and (min-height: 780px) {
+  .home-laptop {
+    --shrink: 0.484;
+    --cat: 230px;
+    margin-top: 190px;
+  }
+}
+
+/*
+ * Entrances. Each plays once: `.seen` becomes `.is-seen` when it scrolls into view, and
+ * `--order` says whose turn it is. Without motion everything is simply in place.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-home]) {
+    scroll-behavior: smooth;
+  }
+
+  .enter {
+    --wait: calc(var(--order, 0) * 90ms);
+  }
+  .is-after {
+    --wait: calc(var(--order, 0) * 90ms + 420ms);
+  }
+  .from-left {
+    --x: -72px;
+  }
+  .from-right {
+    --x: 72px;
+  }
+  .from-far-right {
+    --x: 240px;
+  }
+  .from-below {
+    --y: 44px;
+  }
+  .from-big {
+    --y: 56px;
+    --size: 1.45;
+    --turn: 7deg;
+  }
+  .seen:not(.is-seen) .enter {
+    opacity: 0;
+  }
+  .is-seen .enter {
+    animation: home-enters 850ms cubic-bezier(0.16, 1, 0.3, 1) var(--wait) backwards;
+  }
+  .is-seen .from-big {
+    animation-duration: 1100ms;
+  }
+  .is-seen .is-slow {
+    --y: 160px;
+    animation-duration: 1800ms;
+  }
+
+  /* Pen strokes, one after another. */
+  .doodle path {
+    stroke-dasharray: 1 1.1;
+  }
+  .seen:not(.is-seen) .doodle {
+    visibility: hidden;
+  }
+  .is-seen .doodle path {
+    animation: home-draws 420ms ease-out calc(700ms + var(--stroke) * 170ms) backwards;
+  }
+
+  /* The laptop swings in and tips past level, its lid opens, then the cat looks over it. */
+  .is-seen .home-laptop {
+    transform-origin: 60% 100%;
+    animation: home-laptop-swings 1500ms linear 150ms backwards;
+  }
+  .is-seen .home-lid {
+    animation: home-lid-opens 1000ms cubic-bezier(0.3, 0.8, 0.3, 1) 450ms backwards;
+  }
+  .is-seen .home-cat svg {
+    animation: home-cat-rises 650ms cubic-bezier(0.3, 1.4, 0.5, 1) 1750ms backwards;
+  }
+  .is-seen .home-paw {
+    animation: home-pops 300ms cubic-bezier(0.3, 1.6, 0.5, 1) 1750ms backwards;
+  }
+  .home-cat .cat-eyes {
+    animation: home-blinks 5s linear 2.5s 4;
+  }
+
+  /* The sun goes down and the clouds part as the page scrolls. */
+  @supports (animation-timeline: scroll()) {
+    .home-sunset,
+    .home-cloud {
+      animation: home-scrolls linear both;
+      animation-timeline: scroll();
+      animation-range: 0 640px;
+    }
+    .home-sunset {
+      --to: translateY(420px);
+    }
+    .home-cloud {
+      --to: translate(-140px, 60px);
+    }
+    .home-cloud.is-near {
+      --to: translate(120px, 130px);
+    }
+  }
+
+  /* The map starts in the middle, then makes room for the heading. */
+  .seen:not(.is-seen) .home-map,
+  .seen:not(.is-seen) .home-pin,
+  .seen:not(.is-seen) .home-face,
+  .seen:not(.is-seen) .home-tilted,
+  .seen:not(.is-seen) .home-search {
+    opacity: 0;
+  }
+  .is-seen .home-map {
+    animation: home-map-moves-over 1300ms cubic-bezier(0.5, 0, 0.2, 1) backwards;
+  }
+  .is-seen .home-pin {
+    animation: home-pin-lands 480ms cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--order) * 120ms + 250ms) backwards;
+  }
+  .is-seen .home-search {
+    animation: home-search-opens 800ms cubic-bezier(0.5, 0, 0.2, 1) 1250ms backwards;
+  }
+
+  .is-seen .home-tilted {
+    animation: home-tilts 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+  .is-seen .home-face {
+    animation: home-face-appears 520ms cubic-bezier(0.3, 1.5, 0.5, 1) calc(var(--order) * 110ms + 150ms) backwards;
+  }
+  .is-seen .home-says {
+    transform-origin: 100% 100%;
+    animation: home-pops 360ms cubic-bezier(0.3, 1.7, 0.5, 1) calc(var(--order) * 110ms + 700ms) backwards;
+  }
+  .home-says.is-right {
+    transform-origin: 0 100%;
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .from-far-right {
+    --x: 72px;
+  }
+  .is-seen .home-map {
+    animation-name: home-enters;
+    --y: 60px;
+  }
+}
+
+@keyframes home-enters {
+  from {
+    opacity: 0;
+    transform: translate(var(--x, 0), var(--y, 0)) scale(var(--size, 1)) rotate(var(--turn, 0deg));
+  }
+}
+@keyframes home-draws {
+  from {
+    stroke-dashoffset: 1.05;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes home-laptop-swings {
+  0% {
+    transform: translate(70vw, -20px) rotate(24deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  42% {
+    transform: translate(-14px, -44px) rotate(-7deg);
+    animation-timing-function: ease-in-out;
+  }
+  72% {
+    transform: translate(3px, -8px) rotate(1.5deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes home-lid-opens {
+  from {
+    transform: rotateX(-89deg);
+  }
+}
+@keyframes home-cat-rises {
+  from {
+    transform: translateY(75%);
+    visibility: hidden;
+  }
+  1% {
+    visibility: visible;
+  }
+}
+@keyframes home-blinks {
+  0%,
+  94%,
+  100% {
+    transform: none;
+  }
+  97% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes home-scrolls {
+  to {
+    transform: var(--to);
+  }
+}
+@keyframes home-map-moves-over {
+  0% {
+    opacity: 0;
+    transform: translate(calc(50% + 28px), 60px) scale(1.1);
+  }
+  30%,
+  34% {
+    opacity: 1;
+    transform: translateX(calc(50% + 28px)) scale(1.1);
+  }
+}
+@keyframes home-pin-lands {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -170%);
+  }
+}
+@keyframes home-search-opens {
+  from {
+    width: 56px;
+    opacity: 0;
+  }
+  25% {
+    width: 56px;
+    opacity: 1;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes home-tilts {
+  from {
+    opacity: 0;
+    transform: rotate(10deg) scale(0.8);
+  }
+}
+@keyframes home-face-appears {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+  }
+}
+@keyframes home-pops {
+  from {
+    opacity: 0;
+    transform: scale(0) rotate(-14deg);
+  }
+}
+
+/*
+ * The features hold still for as long as it takes the row to pass, one pixel sideways for each
+ * pixel scrolled. `contain` is exactly that stretch. Each card straightens up when its turn comes:
+ * --first is how many are on screen to begin with, --each how much scrolling brings in one more.
+ */
+@supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 560px) {
+    .home-features {
+      --count: 7;
+      --gap: 16px;
+      --wide: min(78vw, 320px);
+      --inside: calc(100vw - 40px);
+      --travel: calc(var(--count) * (var(--wide) + var(--gap)) - var(--gap) - var(--inside));
+      --first: 1;
+      --each: 15%;
+      height: calc(100svh + var(--travel));
+      view-timeline: --features block;
+    }
+    .home-features-view {
+      position: sticky;
+      top: 0;
+      display: flex;
+      height: 100svh;
+      align-items: center;
+      padding: 0;
+    }
+    .home-cards {
+      display: flex;
+      width: max-content;
+      gap: var(--gap);
+      animation: home-cards-pass linear both;
+      animation-timeline: --features;
+      animation-range: contain 0% contain 100%;
+    }
+    .home-card {
+      --from: max(calc((var(--card) - var(--first)) * var(--each)), calc(var(--card) * 8% - 40%));
+      width: var(--wide);
+      flex: none;
+      transform-origin: 0 100%;
+      animation: home-card-straightens cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+      animation-timeline: --features;
+      animation-range: contain var(--from) contain calc(var(--from) + 24%);
+    }
+    .home-bit {
+      animation: home-pops cubic-bezier(0.3, 1.5, 0.5, 1) backwards;
+      animation-timeline: --features;
+      animation-range: contain calc(var(--from) + 10% + var(--bit) * 3%) contain calc(var(--from) + 18% + var(--bit) * 3%);
+    }
+
+    /* How far along you are: the cat walks the line. */
+    .home-walk {
+      position: relative;
+      display: block;
+      height: 4px;
+      margin-top: 60px;
+      border-radius: 9999px;
+      background: theme('colors.brand.200');
+    }
+    .home-walk-done {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background: theme('colors.brand.600');
+      transform-origin: 0 50%;
+      animation: home-line-grows linear both;
+      animation-timeline: --features;
+      animation-range: contain 0% contain 100%;
+    }
+    .home-walk-cat {
+      position: absolute;
+      bottom: 2px;
+      left: 0;
+      width: 44px;
+      animation: home-cat-walks linear both;
+      animation-timeline: --features;
+      animation-range: contain 0% contain 100%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (min-height: 560px) and (min-width: 768px) {
+    .home-features {
+      --gap: 24px;
+      --inside: calc(min(100vw, 72rem) - 64px);
+      --first: 2;
+      --each: 18.5%;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) and (min-height: 560px) and (min-width: 1100px) {
+    .home-features {
+      --first: 3;
+      --each: 25%;
+    }
+  }
+}
+@keyframes home-cards-pass {
+  to {
+    transform: translateX(calc(-1 * var(--travel)));
+  }
+}
+@keyframes home-card-straightens {
+  from {
+    transform: translateY(48px) rotate(5deg);
+  }
+}
+@keyframes home-line-grows {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes home-cat-walks {
+  to {
+    left: calc(100% - 44px);
+  }
+}

@@ -1,39 +1,68 @@
-import React from 'react';
-import DashboardLayout from '../components/layout/DashboardLayout';
-import { SessionsHeader, SessionsGrid } from '../components/sessions/Sessions';
-import LoadingState from '../components/ui/LoadingState';
-import ErrorState from '../components/ui/ErrorState';
-import EmptyState from '../components/ui/EmptyState';
+import { PageHeader } from '../components/layout/PageHeader';
+import { SessionList } from '../components/sessions/SessionList';
+import { Button } from '../components/ui/Button';
+import { EmptyState } from '../components/ui/States';
+import { Swap } from '../components/ui/Swap';
+import { Tabs } from '../components/ui/Tabs';
+import { useUser } from '../context/UserContext';
+import { useKeptState } from '../hooks/useKeptState';
+import { PlusIcon } from '../icons';
 import { useSessionsPage } from '../services/SessionLogic';
-import '../styles/sessions/SessionsPage.css';
-
 
 const SessionsPage = () => {
-  const { sessions, loading, error } = useSessionsPage();
+  const { currentUser } = useUser();
+  const { sessions, status, refetch } = useSessionsPage();
+  const [filter, setFilter] = useKeptState('sessions-filter', 'all');
 
-  const renderContent = () => {
-    if (loading) {
-      return <LoadingState />;
-    }
-
-    if (error) {
-      return <ErrorState message={error} />;
-    }
-
-    if (sessions.length === 0) {
-      return <EmptyState />;
-    }
-
-    return <SessionsGrid sessions={sessions} />;
-  };
+  const active = sessions.filter((s) => s.status === 'ACTIVE');
+  const scheduled = sessions.filter((s) => s.status === 'SCHEDULED');
+  const visible = { all: sessions, active, scheduled }[filter];
 
   return (
-    <DashboardLayout>
-      <div className="p-8 text-white min-h-screen">
-        <SessionsHeader />
-        {renderContent()}
-      </div>
-    </DashboardLayout>
+    <>
+      <PageHeader
+        title="Sessions"
+        description="Study sessions hosted by students like you."
+        actions={
+          <Button to="/create-session" icon={PlusIcon}>
+            Host a session
+          </Button>
+        }
+      />
+      <Tabs
+        label="Filter sessions"
+        className="mb-5"
+        value={filter}
+        onChange={setFilter}
+        tabs={[
+          { id: 'all', label: 'All', count: sessions.length },
+          { id: 'active', label: 'Happening now', count: active.length },
+          { id: 'scheduled', label: 'Coming up', count: scheduled.length },
+        ]}
+      />
+      <Swap id={filter}>
+        <SessionList
+          sessions={visible}
+          status={status}
+          onRetry={refetch}
+          rowProps={({ createdBy }) => {
+            const isHost = createdBy?.id === currentUser?.id;
+            return { isHost, showHosting: isHost };
+          }}
+          empty={
+            <EmptyState
+              cat={filter === 'active' ? 'nap' : 'calendar'}
+              title={filter === 'active' ? 'Nothing is happening right now' : 'No sessions yet'}
+              description={
+                filter === 'active'
+                  ? 'Look at what is coming up, or start one yourself.'
+                  : 'Be the first to host one. It only takes a minute.'
+              }
+            />
+          }
+        />
+      </Swap>
+    </>
   );
 };
 

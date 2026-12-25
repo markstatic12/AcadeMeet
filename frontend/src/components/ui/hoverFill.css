@@ -1,0 +1,40 @@
+/* Colour rises from the bottom of a button on hover. Add `hover-fill` to a button or link. */
+:root .hover-fill {
+  --fill: theme('colors.brand.600');
+  --on-fill: theme('colors.white');
+  overflow: hidden;
+  isolation: isolate;
+  transition-duration: 300ms;
+}
+:root .hover-fill.is-ink {
+  --fill: theme('colors.ink.DEFAULT');
+}
+:root .hover-fill.is-lamp {
+  --fill: #ffc95c;
+  --on-fill: theme('colors.ink.DEFAULT');
+}
+.hover-fill:not(.absolute) {
+  position: relative;
+}
+.hover-fill::before {
+  position: absolute;
+  z-index: -1;
+  inset: -2px;
+  border-radius: 50% 50% 0 0 / 40% 40% 0 0;
+  background: var(--fill);
+  content: '';
+  transform: translateY(102%);
+  transition:
+    transform 380ms cubic-bezier(0.3, 0.8, 0.3, 1),
+    border-radius 380ms ease-out;
+}
+@media (hover: hover) {
+  :root .hover-fill:hover {
+    border-color: var(--fill);
+    color: var(--on-fill);
+  }
+  .hover-fill:hover::before {
+    border-radius: 0;
+    transform: none;
+  }
+}

@@ -1,391 +1,147 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useState } from 'react';
 import { useUser } from '../context/UserContext';
+import { useLoad } from '../hooks/useLoad';
+import { getErrorMessage } from '../lib/errors';
+import { confirmDialog, notify } from '../lib/feedback';
+import { sortBySoonest } from '../lib/sessions';
+import logger from '../utils/logger';
 import api from './apiClient';
 import { sessionService } from './SessionService';
+import { asList, loadFinishedSessions } from './sessionLoaders';
+import { restoreSession, trashSession } from './SessionViewLogic';
 
+/** Shape the API's user into what the profile screens show. */
+export const toProfile = (data) => ({
+  id: data.id,
+  name: data.name || 'Student',
+  program: data.program || '',
+  yearLevel: data.yearLevel || null,
+  bio: data.bio || '',
+  profilePic: data.profilePic || data.profileImageUrl || null,
+  coverImage: data.coverImage || data.coverImageUrl || null,
+  followers: data.followers || 0,
+  following: data.following || 0,
+});
 
+export const loadMyProfile = async () => toProfile((await api.get('/users/me')).data);
+
+const loadFollowLists = async (userId) => {
+  const [followers, following] = await Promise.all([
+    api.get(`/users/${userId}/followers`),
+    api.get(`/users/${userId}/following`),
+  ]);
+  return { followers: asList(followers.data), following: asList(following.data) };
+};
 
 export const useProfilePage = () => {
-  const navigate = useNavigate();
-  const { currentUser, refreshUser } = useUser(); 
-  const [showEditModal, setShowEditModal] = useState(false);
-  const [showFollowersManager, setShowFollowersManager] = useState(false);
-  const [followTab, setFollowTab] = useState('followers');
-  const [followersList, setFollowersList] = useState([]);
-  const [followingList, setFollowingList] = useState([]);
-  const [showProfileOptionsMenu, setShowProfileOptionsMenu] = useState(false);
-  const [showTabOptionsMenu, setShowTabOptionsMenu] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [sessionsView, setSessionsView] = useState('active');
-  const [openCardMenuId, setOpenCardMenuId] = useState(null);
-  const [completedSessions, setCompletedSessions] = useState([]); 
+  const { currentUser } = useUser();
+  // Start from what we already know so the header does not flash empty.
+  const { data: profile, reload } = useLoad(loadMyProfile, currentUser && toProfile(currentUser), 'me');
+  const [followLists, setFollowLists] = useState(null);
 
-  const [userData, setUserData] = useState({
-    id: currentUser?.id || null,
-    name: currentUser?.name || '',
-    email: currentUser?.email || '',
-    school: 'CIT University',
-    program: currentUser?.program || '',
-    yearLevel: currentUser?.yearLevel || null,
-    studentId: '',
-    bio: currentUser?.bio || 'No bio yet',
-    coverImage: null,
-    profilePic: currentUser?.profilePic || null,
-    profileImageUrl: currentUser?.profilePic || null,
-    followers: 0,
-    following: 0,
-    isOnline: true
-  });
-
-  const [editForm, setEditForm] = useState({
-    name: currentUser?.name || '',
-    school: '',
-    studentId: '',
-    bio: currentUser?.bio || ''
-  });
-
-  useEffect(() => {
-    if (currentUser) {
-      setUserData({
-        id: currentUser.id,
-        name: currentUser.name || 'User',
-        email: currentUser.email || '',
-        school: 'CIT University',
-        program: currentUser.program || '',
-        yearLevel: currentUser.yearLevel || null,
-        studentId: '',
-        bio: currentUser.bio || 'No bio yet',
-        coverImage: null,
-        profilePic: currentUser.profilePic || null,
-        profileImageUrl: currentUser.profilePic || null,
-        followers: 0,
-        following: 0,
-        isOnline: true
-      });
-    }
-  }, [currentUser]);
-
-  const refreshUserData = async () => {
+  const openFollowLists = async () => {
     try {
-      await refreshUser();
-      
-      const response = await api.get('/users/me');
-      const data = response.data;
-      console.log('Profile loaded user data:', data);
-        setUserData({
-          id: data.id,
-          name: data.name || 'User',
-          email: data.email || '',
-          school: data.school || 'CIT University',
-          program: data.program || '',
-          yearLevel: data.yearLevel || null,
-          studentId: data.studentId || '',
-          bio: data.bio || 'No bio yet',
-          profilePic: data.profilePic || null,
-          profileImageUrl: data.profileImageUrl || data.profilePic || null,
-          coverImage: data.coverImage || data.coverImageUrl || null,
-          followers: data.followers || 0,
-          following: data.following || 0,
-          isOnline: true
-        });
-
-        setEditForm({
-          name: data.name || '',
-          school: data.school || '',
-          studentId: data.studentId || '',
-          bio: data.bio || ''
-        });
+      setFollowLists(await loadFollowLists(profile.id));
     } catch (error) {
-      console.error('Failed to fetch user data:', error);
+      logger.error('Could not load follow lists:', error);
+      notify.error("We couldn't load your followers. Please try again.");
     }
   };
 
-  useEffect(() => {
-    refreshUserData();
-    
-    const handleFollowChange = () => {
-      console.log('Follow change detected, refreshing user data...');
-      refreshUserData();
-    };
-    
-    window.addEventListener('user-follow-changed', handleFollowChange);
-    
-    return () => {
-      window.removeEventListener('user-follow-changed', handleFollowChange);
-    };
-  }, []);
-
-  const openEditModal = () => {
-    setEditForm({
-      name: userData.name,
-      school: userData.school,
-      studentId: userData.studentId,
-      bio: userData.bio
-    });
-    setShowEditModal(true);
-  };
-
-  const closeEditModal = () => {
-    setShowEditModal(false);
-    setEditForm({
-      name: '',
-      school: '',
-      studentId: '',
-      bio: ''
-    });
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setEditForm(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
-
-  const saveProfileChanges = async () => {
+  const change = async (request, fallback) => {
     try {
-      setIsEditing(true);
-      const response = await api.put('/users/me', {
-        name: editForm.name,
-        school: editForm.school,
-        studentId: editForm.studentId,
-        bio: editForm.bio
-      });
-      
-      const updatedData = response.data;
-      
-      setUserData(prev => ({
-        ...prev,
-        name: updatedData.name,
-        school: updatedData.school,
-        studentId: updatedData.studentId,
-        bio: updatedData.bio
-      }));
-      
-      closeEditModal();
-      alert('Profile updated successfully!');
+      await request();
+      setFollowLists(await loadFollowLists(profile.id));
+      await reload();
     } catch (error) {
-      console.error('Error updating profile:', error);
-      alert('Failed to update profile. Please try again.');
-    } finally {
-      setIsEditing(false);
+      logger.error(fallback, error);
+      notify.error(getErrorMessage(error, fallback));
     }
   };
 
-  // Toggle options menu
-  const toggleProfileOptionsMenu = (e) => {
-    if (e && typeof e.stopPropagation === 'function') {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-    setShowProfileOptionsMenu(!showProfileOptionsMenu);
-  };
-
-  const toggleTabOptionsMenu = (e) => {
-    if (e && typeof e.stopPropagation === 'function') {
-      e.stopPropagation();
-      e.preventDefault();
-    }
-    setShowTabOptionsMenu(!showTabOptionsMenu);
-  };
-
-  // Navigate to create session
-  const handleCreateSession = (e) => {
-    e.stopPropagation();
-    e.preventDefault();
-    console.log('Navigating to create session page...');
-    navigate('/create-session');
-  };
-
-  // Followers manager helpers
-  const openFollowersManager = async () => {
-    setShowFollowersManager(true);
-    await refreshFollowLists();
-  };
-
-  const refreshFollowLists = async () => {
-    try{
-      const meResponse = await api.get('/users/me');
-      const meData = meResponse.data;
-      const userId = meData.id;
-      
-      // Update userData with fresh counts from /users/me
-      setUserData(prev => ({
-        ...prev,
-        followers: meData.followers || 0,
-        following: meData.following || 0
-      }));
-      
-      const [followersRes, followingRes] = await Promise.all([
-        api.get(`/users/${userId}/followers`),
-        api.get(`/users/${userId}/following`)
-      ]);
-      const followers = followersRes.data;
-      const following = followingRes.data;
-      setFollowersList(Array.isArray(followers)? followers: []);
-      setFollowingList(Array.isArray(following)? following: []);
-    }catch(err){
-      console.error('Failed to load follow lists', err);
-      setFollowersList([]);
-      setFollowingList([]);
+  const removeFollower = async (person) => {
+    const confirmed = await confirmDialog({
+      title: `Remove ${person.name} as a follower?`,
+      description: "They won't be told.",
+      confirmLabel: 'Remove follower',
+      tone: 'danger',
+    });
+    if (confirmed) {
+      await change(() => api.delete(`/users/me/followers/${person.id}`), "We couldn't remove them. Please try again.");
     }
   };
 
-  const removeFollower = async (followerId) => {
-    try{
-      await api.delete(`/users/me/followers/${followerId}`);
-      
-      await refreshUserData();
-      
-      setFollowersList(prev=> prev.filter(u=>u.id!==followerId));
-    }catch(e){ console.error('Remove follower failed', e); }
-  };
-
-  const unfollowUser = async (followingId) => {
-    try{
-      await api.delete(`/users/${followingId}/follow`);
-      
-      await refreshUserData();
-      
-      setFollowingList(prev=> prev.filter(u=>u.id!==followingId));
-    }catch(e){ console.error('Unfollow failed', e); }
-  };
+  const unfollow = (person) =>
+    change(() => api.delete(`/users/${person.id}/follow`), "We couldn't unfollow them. Please try again.");
 
   return {
-    // State
-    showEditModal,
-    showFollowersManager,
-    followTab,
-    followersList,
-    followingList,
-    showProfileOptionsMenu,
-    showTabOptionsMenu,
-    isEditing,
-    sessionsView,
-    openCardMenuId,
-    userData,
-    editForm,
-    
-    // Setters
-    setShowEditModal,
-    setShowFollowersManager,
-    setFollowTab,
-    setShowProfileOptionsMenu,
-    setShowTabOptionsMenu,
-    setSessionsView,
-    setOpenCardMenuId,
-    
-    // Actions
-    openEditModal,
-    closeEditModal,
-    handleInputChange,
-    saveProfileChanges,
-    toggleProfileOptionsMenu,
-    toggleTabOptionsMenu,
-    handleCreateSession,
-    openFollowersManager,
+    profile,
+    followLists,
+    openFollowLists,
+    closeFollowLists: () => setFollowLists(null),
     removeFollower,
-    unfollowUser,
+    unfollow,
   };
 };
 
-// Sessions hook for profile page
-export const useSessions = () => {
-  const [sessionsData, setSessionsData] = useState([]);
-  const [trashedSessions, setTrashedSessions] = useState([]);
-  const [historySessions, setHistorySessions] = useState([]);
+const loadActive = async () => sortBySoonest(asList(await sessionService.getUserHostedSessions()));
+const loadTrash = async () => asList((await api.get('/sessions/user/me/trash')).data);
 
-  const fetchActiveSessions = async () => {
-    try {
-      const res = await api.get('/sessions/user/me');
-      const data = res.data;
-      console.log("Fetched sessions:", data);
-      
-      const activeSessions = (Array.isArray(data) ? data : [])
-        .sort((a, b) => {
-          const statusPriority = { 'ACTIVE': 1, 'SCHEDULED': 2 };
-          const priorityDiff = (statusPriority[a.status] || 999) - (statusPriority[b.status] || 999);
-          
-          if (priorityDiff !== 0) return priorityDiff;
-          
-          const dateA = new Date(`${a.year}-${a.month}-${a.day} ${a.startTime}`);
-          const dateB = new Date(`${b.year}-${b.month}-${b.day} ${b.startTime}`);
-          return dateA - dateB;
-        });
-      
-      setSessionsData(activeSessions);
-    } catch (err) {
-      console.error("Failed to fetch active sessions:", err);
-      setSessionsData([]);
-    }
-  };
-
-  const fetchTrashedSessions = async () => {
-    try {
-      const res = await api.get('/sessions/user/me/trash');
-      const data = res.data;
-      
-      const trashed = (Array.isArray(data) ? data : []);
-      setTrashedSessions(trashed);
-    } catch (err) {
-      console.error("Failed to fetch trashed sessions:", err);
-      setTrashedSessions([]);
-    }
-  };
-
-  const fetchCompletedSessions = async () => {
-    try {
-      const res = await api.get('/sessions/user/me/history');
-      const data = res.data;
-      
-      const completed = (Array.isArray(data) ? data : []);
-      setHistorySessions(completed);
-    } catch (err) {
-      console.error("Failed to fetch completed sessions:", err);
-      setHistorySessions([]);
-    }
-  };
-
-  useEffect(() => {
-    fetchActiveSessions();
-    fetchTrashedSessions();
-    fetchCompletedSessions();
-  }, []);
-
-
-
-  const deleteSession = async (sessionId) => {
-    try {
-      await sessionService.updateSessionStatus(sessionId, 'TRASH');
-      
-      await fetchActiveSessions();
-      await fetchTrashedSessions();
-    } catch (error) {
-      console.error('Error trashing session:', error);
-      alert(`Failed to trash session: ${error.message}`);
-    }
-  };
-
-  const restoreSession = async (sessionId) => {
-    try {
-      await sessionService.updateSessionStatus(sessionId, 'ACTIVE');
-      
-      await fetchActiveSessions();
-      await fetchTrashedSessions();
-    } catch (error) {
-      console.error('Error restoring session:', error);
-      alert(`Failed to restore session: ${error.message}`);
-    }
-  };
+/** The signed-in student's own sessions: hosting, finished and trashed. */
+export const useMySessions = () => {
+  const active = useLoad(loadActive, [], 'hosting');
+  const history = useLoad(loadFinishedSessions, [], 'finished');
+  const trash = useLoad(loadTrash, [], 'trash');
+  const refresh = () => Promise.all([active.reload(), trash.reload()]);
 
   return {
-    sessionsData,
-    trashedSessions,
-    historySessions,
-    deleteSession,
-    restoreSession,
-    refreshHistory: fetchCompletedSessions
+    active,
+    history,
+    trash,
+    trashSession: async (session) => {
+      if (await trashSession(session, { onRestored: refresh })) await refresh();
+    },
+    restoreSession: async (session) => {
+      if (await restoreSession(session)) await refresh();
+    },
   };
+};
+
+/** Another student's profile, their sessions, and whether you follow them. */
+export const usePublicProfile = (userId) => {
+  const [isBusy, setIsBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const [user, follow] = await Promise.all([
+      api.get(`/users/${userId}`),
+      api.get(`/users/${userId}/is-following`).catch((error) => {
+        logger.error('Could not check follow status:', error);
+        return { data: {} };
+      }),
+    ]);
+    return { ...toProfile(user.data), isFollowing: Boolean(follow.data.isFollowing) };
+  }, [userId]);
+
+  const loadSessions = useCallback(async () => {
+    const sessions = await sessionService.getSessionsByUserId(userId);
+    return sortBySoonest(sessions.map((session) => session._raw ?? session));
+  }, [userId]);
+
+  const { data: profile, status, reload } = useLoad(load, null, `user:${userId}`);
+  const sessions = useLoad(loadSessions, [], `user-sessions:${userId}`);
+
+  const toggleFollow = async () => {
+    setIsBusy(true);
+    try {
+      await (profile.isFollowing ? api.delete(`/users/${userId}/follow`) : api.post(`/users/${userId}/follow`));
+      await reload();
+    } catch (error) {
+      logger.error('Could not change follow:', error);
+      notify.error(getErrorMessage(error, "That didn't work. Please try again."));
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return { profile, status, reload, sessions, toggleFollow, isBusy };
 };

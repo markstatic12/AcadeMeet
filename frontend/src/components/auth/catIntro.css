@@ -1,0 +1,114 @@
+/*
+ * The cat's entrance, played once per visit. Everything here only says where things start:
+ * without it (reduced motion, or a second visit) the scene is simply its finished picture.
+ *
+ * --lead is how long the cat spends walking past the form before it reaches the house.
+ */
+.cat-sneaks,
+.cat-intro .cat-book-behind {
+  visibility: hidden;
+}
+.cat-book-behind {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cat-intro {
+    --lead: 0s;
+    --from: -110px;
+    --rise: calc(var(--lead) + 1.65s);
+  }
+  @media (min-width: 768px) {
+    .cat-intro {
+      --lead: 1.05s;
+      --from: -260px;
+    }
+  }
+
+  /* Arriving on signup, the form is on the far side, so the cat goes straight to the house. */
+  .is-signup .cat-intro {
+    --lead: 0s;
+    --from: -110px;
+  }
+  /* Hidden this way because `display` would send the cat past again on the way back to login. */
+  .is-signup .auth-day-cat {
+    opacity: 0;
+  }
+
+  .cat-intro .cat-sneaks {
+    animation: cat-sneaks calc(var(--lead) + 1.57s) linear backwards;
+  }
+  .cat-intro .cat-step {
+    animation: cat-step 0.19s ease-in-out infinite alternate;
+    animation-iteration-count: 18;
+  }
+  .cat-sneaks .cat-pupils {
+    transform: translateX(6px);
+  }
+
+  .cat-intro .cat-tail {
+    animation: cat-tail 0.7s cubic-bezier(0.3, 0.7, 0.3, 1) calc(var(--lead) + 1.5s) backwards;
+  }
+  .cat-intro .cat-rises {
+    animation: cat-rises 2.3s linear var(--rise) backwards;
+  }
+  .cat-intro .cat-rises .cat-eyes {
+    animation: cat-blinks 2.3s linear var(--rise) backwards;
+  }
+  .cat-intro .cat-rises .cat-pupils {
+    animation: cat-looks 2.3s ease-in-out var(--rise) backwards;
+  }
+  /* The book comes up behind the roof, then lands in front of it. The two copies swap at
+     the top of the hop, where neither touches the roof. */
+  .cat-intro .cat-book-behind {
+    display: inline;
+    animation: cat-book-behind 2.3s step-end var(--rise) backwards;
+  }
+  .cat-intro .cat-book-front {
+    animation: cat-book-front 2.3s step-end var(--rise) backwards;
+  }
+  .cat-intro .room-lights-up {
+    animation: room-lights-up 0.25s ease-out calc(var(--rise) + 2.05s + var(--room) * 0.11s) backwards;
+  }
+}
+
+@keyframes cat-sneaks {
+  from { visibility: visible; transform: translateX(var(--from)); }
+  to { visibility: visible; transform: translateX(60px); }
+}
+@keyframes cat-step {
+  to { transform: translateY(-2px); }
+}
+@keyframes cat-tail {
+  from { transform: translate(-24px, 28px); }
+  70% { transform: translate(1px, -3px); }
+}
+@keyframes cat-rises {
+  0% { transform: translateY(36px); animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1); }
+  20% { transform: translateY(7px); }
+  60% { transform: translateY(7px); animation-timing-function: ease-in; }
+  69% { transform: translateY(36px); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  84% { transform: translateY(-8px); animation-timing-function: ease-in; }
+  93% { transform: translateY(1px); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes cat-blinks {
+  0%, 42%, 48%, 100% { transform: none; }
+  45% { transform: scaleY(0.08); }
+}
+@keyframes cat-looks {
+  0%, 24%, 58%, 100% { transform: none; }
+  32%, 52% { transform: translateX(-8px); }
+}
+@keyframes cat-book-behind {
+  0% { visibility: hidden; }
+  66% { visibility: visible; }
+  84%, 100% { visibility: hidden; }
+}
+@keyframes cat-book-front {
+  0% { visibility: hidden; }
+  84%, 100% { visibility: visible; }
+}
+@keyframes room-lights-up {
+  from { opacity: 0.95; }
+}

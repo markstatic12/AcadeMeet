@@ -1,48 +1,46 @@
-﻿import React from 'react';
-import AuthLayout from '../components/layout/AuthLayout';
-import LoginForm, { LoginHeader, LoginLink } from '../components/auth/LogInAuth';
-import AlertMessage from '../components/auth/AlertMessage';
-import FormDivider from '../components/auth/FormDivider';
-import { SignupLink } from '../components/auth/SignUpAuth';
+import { AuthView } from '../components/auth/AuthView';
+import { Button } from '../components/ui/Button';
+import { Field, Input, PasswordInput } from '../components/ui/Field';
+import { Notice } from '../components/ui/Notice';
 import { useLoginPage } from '../services/AuthLogic';
-import '../styles/login/LoginPage.css';
 
 const LoginPage = () => {
-  const {
-    email,
-    password,
-    showPassword,
-    error,
-    loading,
-    setEmail,
-    setPassword,
-    togglePasswordVisibility,
-    handleSubmit
-  } = useLoginPage();
+  const { email, password, error, loading, setEmail, setPassword, handleSubmit } = useLoginPage();
 
   return (
-    <AuthLayout type="login">
-      <div className="w-full max-w-md mx-auto animate-fadeIn">
-        <LoginHeader />
-        
-        <AlertMessage type="error" message={error} />
-        
-        <LoginForm
-          email={email}
-          password={password}
-          showPassword={showPassword}
-          loading={loading}
-          onEmailChange={(e) => setEmail(e.target.value)}
-          onPasswordChange={(e) => setPassword(e.target.value)}
-          onTogglePassword={togglePasswordVisibility}
-          onSubmit={handleSubmit}
-        />
-        
-        <FormDivider />
-        
-        <SignupLink />
-      </div>
-    </AuthLayout>
+    <AuthView
+      title="Welcome back"
+      description="Log in to see who's studying and when."
+      headline="Good company for hard subjects."
+    >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {error && <Notice tone="error">{error}</Notice>}
+        <Field label="Email">
+          <Input
+            type="email"
+            name="email"
+            autoComplete="email"
+            required
+            className="h-12 px-5"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+          />
+        </Field>
+        <Field label="Password">
+          <PasswordInput
+            name="password"
+            autoComplete="current-password"
+            required
+            className="h-12 px-5"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+        </Field>
+        <Button type="submit" loading={loading} className="h-12 w-full">
+          {loading ? 'Logging in' : 'Log in'}
+        </Button>
+      </form>
+    </AuthView>
   );
 };
 

@@ -1,0 +1,153 @@
+/*
+ * One night street across the screen, with the form on a card that shows the same street by
+ * day. Going between login and signup slides the card across while the street stays put.
+ *
+ * --u is one unit of the StudyHouse drawing, shared by everything on the street so the ground
+ * lines up. --lift raises the street on phones, where the form overlaps it.
+ */
+.auth-stage {
+  position: relative;
+  min-height: 100dvh;
+  overflow-x: clip;
+  background: theme('colors.ink.DEFAULT');
+  container-type: inline-size;
+}
+.auth-street {
+  --u: 1.55px;
+  --lift: 20px;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+.auth-scene {
+  position: relative;
+  flex: none;
+  height: 212px;
+  overflow: hidden;
+  color: theme('colors.white');
+}
+.auth-house,
+.auth-hills {
+  position: absolute;
+  bottom: var(--lift);
+  left: 0;
+  width: calc(440 * var(--u));
+  height: calc(88 * var(--u));
+  overflow: visible;
+}
+.auth-house {
+  left: 50%;
+  width: calc(139.2 * var(--u));
+  margin-left: calc(-69.6 * var(--u));
+}
+.auth-panel {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: -28px;
+  padding: 0 20px;
+  border-radius: 28px 28px 0 0;
+  background: theme('colors.brand.50');
+}
+.auth-fade {
+  animation: fade 320ms ease-out;
+}
+
+@media (max-width: 767px) {
+  .auth-day,
+  .is-midway .auth-house,
+  .is-midway .auth-hills,
+  .is-midway .auth-pause {
+    display: none;
+  }
+  .is-midway .auth-scene {
+    height: auto;
+    padding-bottom: 40px;
+  }
+}
+
+@media (min-width: 768px) {
+  .auth-street {
+    --lift: 0px;
+    --pad: 5cqw;
+    --card: clamp(400px, 36cqw, 520px);
+    --side: calc(100cqw - var(--pad) - var(--card));
+    --slide: calc(100cqw - var(--card) - 2 * var(--pad));
+    --u: min(0.68dvh, calc(var(--side) / 139.2));
+    display: flow-root;
+  }
+  .auth-scene {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    margin-bottom: -100dvh;
+  }
+  .auth-beside {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: var(--side);
+  }
+  .auth-panel {
+    width: var(--card);
+    min-height: calc(100dvh - 48px);
+    margin: 24px 0 24px var(--pad);
+    padding: 0 clamp(24px, 3.4cqw, 56px);
+    border-radius: 44px;
+  }
+  .auth-day {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+  .auth-day .auth-hills {
+    bottom: -24px;
+    left: calc(-1 * var(--pad));
+  }
+  /* Drawn exactly where the house is, so the cat walks through the card without a jump. */
+  .auth-day-cat {
+    position: absolute;
+    bottom: -24px;
+    left: calc(var(--card) + var(--side) / 2 - 69.6 * var(--u));
+    width: calc(139.2 * var(--u));
+    height: calc(88 * var(--u));
+    overflow: visible;
+  }
+
+  .auth-beside,
+  .auth-panel,
+  .auth-day .auth-hills {
+    transition: transform 900ms cubic-bezier(0.65, 0, 0.2, 1);
+  }
+  /* The moon is further away, so it takes longer to get there. */
+  .auth-far {
+    transition-duration: 1300ms;
+  }
+  .is-signup .auth-beside {
+    transform: translateX(calc(-1 * (var(--pad) + var(--card))));
+  }
+  .is-signup .auth-panel {
+    transform: translateX(var(--slide));
+  }
+  /* The card moves; the street seen through it does not. */
+  .is-signup .auth-day .auth-hills {
+    transform: translateX(calc(-1 * var(--slide)));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-lively .star-twinkles {
+    animation: star-twinkles 3.6s ease-in-out infinite alternate;
+  }
+  .is-lively .star-twinkles:nth-child(3n) {
+    animation-duration: 5.2s;
+    animation-delay: -2s;
+  }
+}
+@keyframes star-twinkles {
+  to { opacity: 0.25; }
+}

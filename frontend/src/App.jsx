@@ -1,117 +1,53 @@
-import { Routes, Route, Navigate } from 'react-router-dom';
-import LoginPage from './pages/LoginPage';
-import SignupPage from './pages/SignupPage';
+import { Route, Routes } from 'react-router-dom';
+import { AppLayout } from './components/layout/AppLayout';
+import { AuthLayout } from './components/layout/AuthLayout';
+import ProtectedRoute from './components/layout/ProtectedRoute';
+import { FeedbackRoot } from './components/ui/FeedbackRoot';
+import { UserProvider } from './context/UserContext';
+import CreateSessionPage from './pages/CreateSessionPage';
 import DashboardPage from './pages/DashboardPage';
+import EditSessionPage from './pages/EditSessionPage';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import NotFoundPage from './pages/NotFoundPage';
 import ProfilePage from './pages/ProfilePage';
 import PublicProfilePage from './pages/PublicProfilePage';
 import SearchPage from './pages/SearchPage';
-import CreateSessionPage from './pages/CreateSessionPage';
-import SettingsPage from './pages/SettingsPage';
-import ProtectedRoute from './components/layout/ProtectedRoute';
 import SessionsPage from './pages/SessionsPage';
 import SessionViewPage from './pages/SessionViewPage';
-import EditSessionPage from './pages/EditSessionPage';
-import { UserProvider } from './context/UserContext';
+import SettingsPage from './pages/SettingsPage';
+import SignupPage from './pages/SignupPage';
 
-function App() {
-  return (
-    <UserProvider>
+const App = () => (
+  <UserProvider>
     <Routes>
-      <Route 
-        path="/" 
-        element={<Navigate to="/login" replace />} 
-      />
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/signup" element={<SignupPage />} />
-      
-      {/* Protected Routes */}
-      <Route 
-        path="/dashboard" 
-        element={
-          <ProtectedRoute>
-            <DashboardPage />
-          </ProtectedRoute>
-        } 
-      />
-      
-      <Route 
-        path="/profile" 
-        element={
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        } 
-      />
+      <Route path="/" element={<HomePage />} />
+      <Route element={<AuthLayout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignupPage />} />
+      </Route>
 
-      <Route 
-        path="/user/:userId" 
+      <Route
         element={
           <ProtectedRoute>
-            <PublicProfilePage />
+            <AppLayout />
           </ProtectedRoute>
-        } 
-      />
-
-      <Route 
-        path="/search" 
-        element={
-          <ProtectedRoute>
-            <SearchPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      <Route 
-        path="/create-session" 
-        element={
-          <ProtectedRoute>
-            <CreateSessionPage />
-          </ProtectedRoute>
-        } 
-      />
-      <Route 
-        path="/settings" 
-        element={
-          <ProtectedRoute>
-            <SettingsPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      <Route 
-        path="/sessions" 
-        element={
-          <ProtectedRoute>
-            <SessionsPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      <Route 
-        path="/session/:sessionId" 
-        element={
-          <ProtectedRoute>
-            <SessionViewPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      <Route 
-        path="/edit-session/:sessionId" 
-        element={
-          <ProtectedRoute>
-            <EditSessionPage />
-          </ProtectedRoute>
-        } 
-      />
-
-      {/* Placeholder routes for future pages */}
-      <Route path="/files" element={<ProtectedRoute><div className="min-h-screen bg-gray-900 text-white p-8"><h1 className="text-3xl font-bold">Files - Coming Soon</h1></div></ProtectedRoute>} />
-      <Route path="/productivity" element={<ProtectedRoute><div className="min-h-screen bg-gray-900 text-white p-8"><h1 className="text-3xl font-bold">Productivity Tools - Coming Soon</h1></div></ProtectedRoute>} />
-      <Route path="/messages" element={<ProtectedRoute><div className="min-h-screen bg-gray-900 text-white p-8"><h1 className="text-3xl font-bold">Messages - Coming Soon</h1></div></ProtectedRoute>} />
+        }
+      >
+        <Route path="/dashboard" element={<DashboardPage />} />
+        <Route path="/sessions" element={<SessionsPage />} />
+        <Route path="/session/:sessionId" element={<SessionViewPage />} />
+        <Route path="/create-session" element={<CreateSessionPage />} />
+        <Route path="/edit-session/:sessionId" element={<EditSessionPage />} />
+        <Route path="/search" element={<SearchPage />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/user/:userId" element={<PublicProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<NotFoundPage />} />
+      </Route>
     </Routes>
-    </UserProvider>
-  );
-}
+    <FeedbackRoot />
+  </UserProvider>
+);
 
 export default App;

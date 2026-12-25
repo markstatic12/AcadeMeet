@@ -1,574 +1,324 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { sessionService } from './SessionService';
+import { useGoBack } from '../hooks/useGoBack';
+import { useKeptState } from '../hooks/useKeptState';
+import { useLoad } from '../hooks/useLoad';
+import { MONTHS, fromISO, monthIndex } from '../lib/dates';
+import { getErrorMessage } from '../lib/errors';
+import { notify } from '../lib/feedback';
 import logger from '../utils/logger';
+import { noteService } from './noteService';
+import { loadAllSessions } from './sessionLoaders';
+import { sessionService } from './SessionService';
 
-
-const to24Hour = (timeStr) => {
-  if (!timeStr || typeof timeStr !== 'string') return "";
-  const s = timeStr.trim();
-  const m = s.match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
-  if (!m) return s; 
-  let hour = parseInt(m[1], 10);
-  const minute = parseInt(m[2], 10);
-  const meridiem = m[3];
-  if (meridiem) {
-    const up = meridiem.toUpperCase();
-    if (up === 'PM' && hour < 12) hour += 12;
-    if (up === 'AM' && hour === 12) hour = 0;
-  }
-  const pad = (n) => (n < 10 ? `0${n}` : `${n}`);
-  return `${pad(hour)}:${pad(minute)}`;
+const EMPTY_SESSION = {
+  title: '',
+  month: '',
+  day: '',
+  year: '',
+  startTime: '',
+  endTime: '',
+  location: '',
+  sessionPrivacy: '',
+  password: '',
+  maxParticipants: '',
+  description: '',
+  tags: [],
+  uploadedNoteFilepaths: [],
 };
 
-export const useSessionForm = (showToast) => {
-  const navigate = useNavigate();
+/** The API sends '2:00 PM'; the form works in '14:00'. */
+const to24Hour = (time) => {
+  const match = String(time ?? '')
+    .trim()
+    .match(/^(\d{1,2}):(\d{2})\s*([AaPp][Mm])?$/);
+  if (!match) return time || '';
+  let hour = parseInt(match[1], 10);
+  const meridiem = match[3]?.toUpperCase();
+  if (meridiem === 'PM' && hour < 12) hour += 12;
+  if (meridiem === 'AM' && hour === 12) hour = 0;
+  return `${String(hour).padStart(2, '0')}:${match[2]}`;
+};
 
-  const [sessionData, setSessionData] = useState({
-    title: "",
-    month: "",
-    day: "",
-    year: "",
-    startTime: "",
-    endTime: "",
-    location: "",
-    locationType: "in-person",
-    sessionPrivacy: "",
-    password: "",
-    maxParticipants: "",
-    description: "",
-    tags: [],
-    noteIds: [],
-    uploadedNoteFilepaths: [] 
-  });
+const minutesOf = (time) => {
+  const [hours, minutes] = time.split(':').map(Number);
+  return hours * 60 + minutes;
+};
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+/**
+ * Returns `{ field: message }`. `passwordRequired` is false when editing a session
+ * that is already private, where an empty password keeps the current one.
+ */
+const validateSession = (data, { passwordRequired }) => {
+  const errors = {};
+  const isBlank = (value) => !value || String(value).trim() === '';
+  const { title, month, day, year, startTime, endTime, location, maxParticipants, password, description } = data;
+
+  if (isBlank(title)) errors.title = 'Give your session a title.';
+  else if (title.length < 3) errors.title = 'Use at least 3 characters.';
+  else if (title.length > 100) errors.title = 'Keep the title under 100 characters.';
+
+  const hasDate = !isBlank(month) && !isBlank(day) && !isBlank(year);
+  if (!hasDate) errors.date = 'Pick a date.';
+  if (isBlank(startTime)) errors.startTime = 'Pick a start time.';
+  if (isBlank(endTime)) errors.endTime = 'Pick an end time.';
+
+  if (hasDate && startTime && monthIndex(month) !== -1) {
+    const [hours, minutes] = startTime.split(':').map(Number);
+    if (new Date(Number(year), monthIndex(month), Number(day), hours, minutes) < new Date()) {
+      errors.startTime = 'This time has already passed. Pick a later one.';
+    }
+  }
+  if (startTime && endTime) {
+    const length = minutesOf(endTime) - minutesOf(startTime);
+    if (length <= 0) errors.endTime = 'End time must be after the start time.';
+    else if (length < 15) errors.endTime = 'Make it at least 15 minutes long.';
+  }
+
+  if (isBlank(location)) errors.location = 'Say where to meet, or paste an online link.';
+  else if (location.length < 3) errors.location = 'Use at least 3 characters.';
+
+  if (isBlank(data.sessionPrivacy)) errors.sessionPrivacy = 'Choose who can join.';
+
+  if (maxParticipants) {
+    const max = parseInt(maxParticipants, 10);
+    if (Number.isNaN(max) || max < 1) errors.maxParticipants = 'Enter 1 or more, or leave it empty.';
+    if (max > 1000) errors.maxParticipants = 'The most you can set is 1000.';
+  }
+
+  if (data.sessionPrivacy === 'PRIVATE' && passwordRequired && isBlank(password)) {
+    errors.password = 'Set a password so only the right people can join.';
+  } else if (data.sessionPrivacy === 'PRIVATE' && password && password.length < 6) {
+    errors.password = 'Use at least 6 characters.';
+  }
+
+  if (description && description.length > 5000) errors.description = 'Keep the description under 5000 characters.';
+  return errors;
+};
+
+/** The steps of the form, and what has to be right before leaving each one. */
+export const SESSION_STEPS = [
+  { label: 'Topic', title: 'What are you studying?', fields: ['title', 'description'] },
+  { label: 'Time', title: 'When and where?', fields: ['date', 'startTime', 'endTime', 'location'] },
+  { label: 'People', title: 'Who can join?', fields: ['sessionPrivacy', 'password', 'maxParticipants'] },
+  { label: 'Check', title: 'Add notes and check', fields: [] },
+];
+const LAST_STEP = SESSION_STEPS.length - 1;
+const hasErrors = (errors, step) => SESSION_STEPS[step].fields.some((field) => errors[field]);
+
+/**
+ * Field values, errors, setters and the current step, shared by the create and edit screens.
+ * With a `draftKey`, half-finished answers are still there after looking at another screen.
+ */
+const useSessionFields = (draftKey = null) => {
+  const [sessionData, setSessionData] = useKeptState(draftKey, EMPTY_SESSION);
+  const [step, setStep] = useKeptState(draftKey && `${draftKey}-step`, 0);
   const [fieldErrors, setFieldErrors] = useState({});
 
-  const handleChange = (e) => {
-    setSessionData({ ...sessionData, [e.target.name]: e.target.value });
-    
-    if (fieldErrors[e.target.name]) {
-      setFieldErrors({ ...fieldErrors, [e.target.name]: null });
-    }
+  const setField = (name, value) => {
+    setSessionData((data) => ({ ...data, [name]: value }));
+    setFieldErrors((errors) => ({ ...errors, [name]: undefined }));
   };
 
-  const handlePasswordChange = (e) => {
-    setSessionData({ ...sessionData, password: e.target.value });
-    if (fieldErrors.password) {
-      setFieldErrors({ ...fieldErrors, password: null });
-    }
-  };
-
-  const handleParticipantsChange = (e) => {
-    setSessionData({ ...sessionData, maxParticipants: e.target.value });
-  };
-
-  const handleTagsChange = (tags) => {
-    setSessionData({ ...sessionData, tags });
-  };
-
-  const handleNotesChange = (noteIds) => {
-    setSessionData({ ...sessionData, noteIds });
-  };
-
-  const addUploadedNoteFilepath = (filepath) => {
-    setSessionData(prev => ({ 
-      ...prev, 
-      uploadedNoteFilepaths: [...prev.uploadedNoteFilepaths, filepath] 
+  /** `iso` is 'YYYY-MM-DD'; the API wants the month name, day and year apart. */
+  const setDate = (iso) => {
+    const date = fromISO(iso);
+    setSessionData((data) => ({
+      ...data,
+      month: MONTHS[date.getMonth()],
+      day: String(date.getDate()),
+      year: String(date.getFullYear()),
     }));
+    setFieldErrors((errors) => ({ ...errors, date: undefined, startTime: undefined }));
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+  const addNote = (filepath) =>
+    setSessionData((data) => ({ ...data, uploadedNoteFilepaths: [...data.uploadedNoteFilepaths, filepath] }));
 
+  const removeNote = (index) =>
+    setSessionData((data) => ({
+      ...data,
+      uploadedNoteFilepaths: data.uploadedNoteFilepaths.filter((_, i) => i !== index),
+    }));
+
+  /** True when the form can be sent; otherwise goes to the first step with a problem. */
+  const validate = (options) => {
+    const errors = validateSession(sessionData, options);
+    setFieldErrors(errors);
+    const count = Object.keys(errors).length;
+    if (count === 0) return true;
+    setStep(SESSION_STEPS.findIndex((_, index) => hasErrors(errors, index)));
+    notify.error(count === 1 ? 'One thing needs fixing first.' : `${count} things need fixing first.`);
+    return false;
+  };
+
+  /** Goes to a step, or no further than the first one before it that still needs something. */
+  const goToStep = (target, options) => {
+    const errors = validateSession(sessionData, options);
+    let reached = Math.min(step, target);
+    while (reached < target && !hasErrors(errors, reached)) reached += 1;
+    const shown = reached < target ? SESSION_STEPS[reached].fields.filter((field) => errors[field]) : [];
+    setFieldErrors(Object.fromEntries(shown.map((field) => [field, errors[field]])));
+    setStep(reached);
+  };
+
+  return { sessionData, setSessionData, fieldErrors, setField, setDate, addNote, removeNote, validate, step, setStep, goToStep };
+};
+
+/** Runs `task` for each item and returns how many failed, so one failure does not stop the rest. */
+const countFailures = async (items, task) => {
+  let failures = 0;
+  for (const item of items) {
     try {
-      logger.debug('Submitting session form with data:', sessionData);
-    } catch (logErr) {
-      console.debug('Submitting session form with data:', sessionData, logErr);
+      await task(item);
+    } catch (error) {
+      failures += 1;
+      logger.error('Could not update a note:', error);
     }
+  }
+  return failures;
+};
 
-    const errors = {};
-    const requiredFields = [
-      { name: 'title', label: 'Session Title' },
-      { name: 'month', label: 'Month' },
-      { name: 'day', label: 'Day' },
-      { name: 'year', label: 'Year' },
-      { name: 'startTime', label: 'Start Time' },
-      { name: 'endTime', label: 'End Time' },
-      { name: 'location', label: 'Location' },
-      { name: 'sessionPrivacy', label: 'Session Type' }
-    ];
+const warnAboutNotes = (failures) => {
+  if (failures > 0) notify.error("Your session is saved, but some notes weren't updated. Edit the session to try again.");
+};
 
-    requiredFields.forEach(field => {
-      if (!sessionData[field.name] || sessionData[field.name].toString().trim() === '') {
-        errors[field.name] = `${field.label} is required`;
-      }
-    });
+export const useSessionForm = () => {
+  const navigate = useNavigate();
+  const handleBack = useGoBack('/profile');
+  const { validate, goToStep, setStep, setSessionData, ...fields } = useSessionFields('session-draft');
+  const { sessionData, step } = fields;
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const rules = { passwordRequired: true };
 
-    if (sessionData.title && sessionData.title.length < 3) {
-      errors.title = 'Title must be at least 3 characters';
-    }
-    if (sessionData.title && sessionData.title.length > 100) {
-      errors.title = 'Title must not exceed 100 characters';
-    }
-
-    if (sessionData.month && sessionData.day && sessionData.year && sessionData.startTime) {
-      const monthIndex = ['January', 'February', 'March', 'April', 'May', 'June', 
-                          'July', 'August', 'September', 'October', 'November', 'December']
-                          .indexOf(sessionData.month);
-      
-      if (monthIndex !== -1) {
-        const sessionDateTime = new Date(
-          parseInt(sessionData.year),
-          monthIndex,
-          parseInt(sessionData.day),
-          parseInt(sessionData.startTime.split(':')[0]),
-          parseInt(sessionData.startTime.split(':')[1])
-        );
-        
-        const now = new Date();
-        if (sessionDateTime < now) {
-          errors.startTime = 'Session date and time must be in the future';
-        }
-      }
-    }
-
-    if (sessionData.startTime && sessionData.endTime) {
-      const [startHour, startMin] = sessionData.startTime.split(':').map(Number);
-      const [endHour, endMin] = sessionData.endTime.split(':').map(Number);
-      const startMinutes = startHour * 60 + startMin;
-      const endMinutes = endHour * 60 + endMin;
-
-      if (endMinutes <= startMinutes) {
-        errors.endTime = 'End time must be after start time';
-      }
-
-      if (endMinutes - startMinutes < 15) {
-        errors.endTime = 'Session must be at least 15 minutes long';
-      }
-    }
-
-    if (sessionData.location && sessionData.location.length < 3) {
-      errors.location = 'Location must be at least 3 characters';
-    }
-
-    if (sessionData.maxParticipants) {
-      const maxP = parseInt(sessionData.maxParticipants);
-      if (isNaN(maxP) || maxP < 1) {
-        errors.maxParticipants = 'Must be at least 1 participant';
-      }
-      if (maxP > 1000) {
-        errors.maxParticipants = 'Cannot exceed 1000 participants';
-      }
-    }
-
-    if (sessionData.sessionPrivacy === 'PRIVATE' && (!sessionData.password || sessionData.password.length < 6)) {
-      errors.password = 'Password must be at least 6 characters';
-    }
-
-    if (sessionData.description && sessionData.description.length > 5000) {
-      errors.description = 'Description must not exceed 5000 characters';
-    }
-
-    if (Object.keys(errors).length > 0) {
-      try {
-        logger.debug('Session form validation errors:', errors);
-      } catch (logErr) {
-        console.debug('Session form validation errors:', errors, logErr);
-      }
-      setFieldErrors(errors);
-      if (showToast) {
-        showToast('error', 'Please ensure you provide valid inputs');
-      }
-      setIsSubmitting(false);
+  /** Every step but the last only moves on. */
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (step < LAST_STEP) {
+      goToStep(step + 1, rules);
       return;
     }
+    if (!validate(rules)) return;
 
+    setIsSubmitting(true);
     try {
-      try {
-        logger.debug('Calling sessionService.createSession with payload:', sessionData);
-      } catch (logErr) {
-        console.debug('Calling sessionService.createSession with payload:', sessionData, logErr);
-      }
-
-      const createdSession = await sessionService.createSession(sessionData);
-      
-      if (sessionData.uploadedNoteFilepaths && sessionData.uploadedNoteFilepaths.length > 0) {
-        const { noteService } = await import('./noteService');
-        for (const filepath of sessionData.uploadedNoteFilepaths) {
-          try {
-            await noteService.linkNoteToSession(filepath, createdSession.id);
-          } catch (linkError) {
-            console.error('Failed to link note:', filepath, linkError);
-            
-          }
-        }
-      }
-      
-      if (showToast) {
-        showToast('success', 'Session created successfully!');
-      }
-      setTimeout(() => {
-        navigate('/profile', { state: { sessionCreated: true, title: sessionData.title } });
-      }, 1500);
+      const created = await sessionService.createSession(sessionData);
+      warnAboutNotes(
+        await countFailures(sessionData.uploadedNoteFilepaths, (path) => noteService.linkNoteToSession(path, created.id)),
+      );
+      notify.success(`“${sessionData.title}” is ready.`);
+      setSessionData(EMPTY_SESSION);
+      setStep(0);
+      navigate(created.id ? `/session/${created.id}` : '/profile', { replace: true });
     } catch (error) {
-      try {
-        logger.error('Error creating session:', error);
-      } catch (logErr) {
-        console.error('Error creating session:', error, logErr);
-      }
-
-      if (error?.response) {
-        console.debug('Create session response data:', error.response.data, 'status:', error.response.status);
-      }
-
-      if (showToast) {
-        showToast('error', `Error creating session: ${error.message}`);
-      }
+      logger.error('Could not create session:', error);
+      notify.error(getErrorMessage(error, "We couldn't create your session. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleBack = () => {
-    navigate('/profile');
-  };
-
   return {
-    sessionData,
+    ...fields,
+    isLastStep: step === LAST_STEP,
+    goToStep: (target) => goToStep(target, rules),
     isSubmitting,
-    fieldErrors,
-    handleChange,
-    handlePasswordChange,
-    handleParticipantsChange,
-    handleTagsChange,
     handleSubmit,
     handleBack,
-    handleNotesChange,
-    addUploadedNoteFilepath
   };
 };
 
-export const useEditSessionForm = (sessionId, showToast) => {
+export const useEditSessionForm = (sessionId) => {
   const navigate = useNavigate();
-
-  const [sessionData, setSessionData] = useState({
-    title: "",
-    month: "",
-    day: "",
-    year: "",
-    startTime: "",
-    endTime: "",
-    location: "",
-    locationType: "in-person",
-     sessionPrivacy: "",
-    password: "",
-    maxParticipants: "",
-    description: "",
-    tags: [],
-    uploadedNoteFilepaths: [] 
-  });
-
-  const [loading, setLoading] = useState(true);
+  const handleBack = useGoBack(`/session/${sessionId}`);
+  const { validate, setStep, setSessionData, ...fields } = useSessionFields();
+  const { sessionData } = fields;
+  const [status, setStatus] = useState('loading');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [originalNotes, setOriginalNotes] = useState([]); 
-  const [originalSessionPrivacy, setOriginalSessionPrivacy] = useState('');
+  const [originalNotes, setOriginalNotes] = useState([]);
+  const [wasPrivate, setWasPrivate] = useState(false);
+
+  const loadSession = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const data = await sessionService.getSessionById(sessionId);
+      let linkedNotes = [];
+      try {
+        linkedNotes = await noteService.getLinkedNotes(sessionId);
+      } catch (error) {
+        logger.warn('Could not load linked notes:', error);
+      }
+
+      const sessionPrivacy = data.sessionPrivacy || data.sessionType || '';
+      setOriginalNotes(linkedNotes);
+      setWasPrivate(sessionPrivacy === 'PRIVATE');
+      setSessionData({
+        title: data.title || '',
+        month: MONTHS[monthIndex(data.month)] ?? '',
+        day: data.day || '',
+        year: data.year || '',
+        startTime: to24Hour(data.startTime),
+        endTime: to24Hour(data.endTime),
+        location: data.location || '',
+        sessionPrivacy,
+        password: '',
+        maxParticipants: data.maxParticipants || '',
+        description: data.description || '',
+        tags: data.tags || [],
+        uploadedNoteFilepaths: linkedNotes.map((note) => note.filepath).filter((path) => typeof path === 'string'),
+      });
+      setStatus('ready');
+    } catch (error) {
+      logger.error('Could not load session:', error);
+      setStatus('error');
+    }
+  }, [sessionId, setSessionData]);
 
   useEffect(() => {
-    const fetchSession = async () => {
-      try {
-        setLoading(true);
-        const data = await sessionService.getSessionById(sessionId);
-        
-        let linkedNotes = [];
-        try {
-          const { noteService } = await import('./noteService');
-          linkedNotes = await noteService.getLinkedNotes(sessionId);
-        } catch (noteError) {
-          console.warn('Could not fetch linked notes:', noteError);
-        }
+    loadSession();
+  }, [loadSession]);
 
-        setOriginalNotes(linkedNotes);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!validate({ passwordRequired: !wasPrivate })) return;
 
-        const noteFilepaths = linkedNotes
-          .map(note => note.filepath)
-          .filter(fp => fp && typeof fp === 'string');
-
-        const privacy = data.sessionPrivacy || data.sessionType || "";
-        setOriginalSessionPrivacy(privacy);
-        
-        setSessionData({
-          title: data.title || "",
-          month: data.month || "",
-          day: data.day || "",
-          year: data.year || "",
-          startTime: to24Hour(data.startTime) || "",
-          endTime: to24Hour(data.endTime) || "",
-          location: data.location || "",
-          locationType: data.locationType || "in-person",
-           sessionPrivacy: privacy,
-          password: "", 
-          maxParticipants: data.maxParticipants || "",
-          description: data.description || "",
-          tags: data.tags || [],
-          uploadedNoteFilepaths: noteFilepaths
-        });
-      } catch (error) {
-        console.error("Error fetching session:", error);
-        if (showToast) {
-          showToast('error', 'Failed to load session data');
-        }
-        navigate(`/session/${sessionId}`);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (sessionId) {
-      fetchSession();
-    }
-  }, [sessionId, navigate, showToast]);
-
-  const handleChange = (e) => {
-    setSessionData({ ...sessionData, [e.target.name]: e.target.value });
-    if (fieldErrors[e.target.name]) {
-      setFieldErrors({ ...fieldErrors, [e.target.name]: null });
-    }
-  };
-
-  const handlePasswordChange = (e) => {
-    setSessionData({ ...sessionData, password: e.target.value });
-    if (fieldErrors.password) {
-      setFieldErrors({ ...fieldErrors, password: null });
-    }
-  };
-
-  const handleParticipantsChange = (e) => {
-    setSessionData({ ...sessionData, maxParticipants: e.target.value });
-  };
-
-  const handleTagsChange = (tags) => {
-    setSessionData({ ...sessionData, tags });
-  };
-
-  const addUploadedNoteFilepath = (filepath) => {
-    setSessionData(prev => ({ 
-      ...prev, 
-      uploadedNoteFilepaths: [...(prev.uploadedNoteFilepaths || []), filepath] 
-    }));
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
     setIsSubmitting(true);
-
-    const errors = {};
-    const requiredFields = [
-      { name: 'title', label: 'Session Title' },
-      { name: 'month', label: 'Month' },
-      { name: 'day', label: 'Day' },
-      { name: 'year', label: 'Year' },
-      { name: 'startTime', label: 'Start Time' },
-      { name: 'endTime', label: 'End Time' },
-      { name: 'location', label: 'Location' },
-      { name: 'sessionPrivacy', label: 'Session Type' }
-    ];
-
-    requiredFields.forEach(field => {
-      if (!sessionData[field.name] || sessionData[field.name].toString().trim() === '') {
-        errors[field.name] = `${field.label} is required`;
-      }
-    });
-
-    if (sessionData.title && sessionData.title.length < 3) {
-      errors.title = 'Title must be at least 3 characters';
-    }
-    if (sessionData.title && sessionData.title.length > 100) {
-      errors.title = 'Title must not exceed 100 characters';
-    }
-
-    if (sessionData.month && sessionData.day && sessionData.year && sessionData.startTime) {
-      const monthIndex = ['January', 'February', 'March', 'April', 'May', 'June', 
-                          'July', 'August', 'September', 'October', 'November', 'December']
-                          .indexOf(sessionData.month);
-      
-      if (monthIndex !== -1) {
-        const sessionDateTime = new Date(
-          parseInt(sessionData.year),
-          monthIndex,
-          parseInt(sessionData.day),
-          parseInt(sessionData.startTime.split(':')[0]),
-          parseInt(sessionData.startTime.split(':')[1])
-        );
-        
-        const now = new Date();
-        if (sessionDateTime < now) {
-          errors.startTime = 'Session date and time must be in the future';
-        }
-      }
-    }
-
-    if (sessionData.startTime && sessionData.endTime) {
-      const [startHour, startMin] = sessionData.startTime.split(':').map(Number);
-      const [endHour, endMin] = sessionData.endTime.split(':').map(Number);
-      const startMinutes = startHour * 60 + startMin;
-      const endMinutes = endHour * 60 + endMin;
-
-      if (endMinutes <= startMinutes) {
-        errors.endTime = 'End time must be after start time';
-      }
-
-      if (endMinutes - startMinutes < 15) {
-        errors.endTime = 'Session must be at least 15 minutes long';
-      }
-    }
-
-    if (sessionData.location && sessionData.location.length < 3) {
-      errors.location = 'Location must be at least 3 characters';
-    }
-
-    if (sessionData.maxParticipants) {
-      const maxP = parseInt(sessionData.maxParticipants);
-      if (isNaN(maxP) || maxP < 1) {
-        errors.maxParticipants = 'Must be at least 1 participant';
-      }
-      if (maxP > 1000) {
-        errors.maxParticipants = 'Cannot exceed 1000 participants';
-      }
-    }
-
-    const isChangingToPrivate = originalSessionPrivacy !== 'PRIVATE' && sessionData.sessionPrivacy === 'PRIVATE';
-    const isStayingPrivate = originalSessionPrivacy === 'PRIVATE' && sessionData.sessionPrivacy === 'PRIVATE';
-    
-    if (isChangingToPrivate && (!sessionData.password || sessionData.password.trim() === '')) {
-      errors.password = 'Password is required when changing to private';
-    } else if (sessionData.password && sessionData.password.length < 6) {
-      errors.password = 'Password must be at least 6 characters';
-    }
-
-    if (sessionData.description && sessionData.description.length > 5000) {
-      errors.description = 'Description must not exceed 5000 characters';
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      if (showToast) {
-        showToast('error', 'Please fix the validation errors');
-      }
-      setIsSubmitting(false);
-      return;
-    }
-
     try {
       await sessionService.updateSession(sessionId, sessionData);
-      
-      const { noteService } = await import('./noteService');
-      
-      const originalFilepaths = originalNotes.map(note => note.filepath).filter(Boolean);
-      const currentFilepaths = sessionData.uploadedNoteFilepaths || [];
-      const newFilepaths = currentFilepaths.filter(fp => !originalFilepaths.includes(fp));
-      
-      const deletedNotes = originalNotes.filter(note => !currentFilepaths.includes(note.filepath));
-      
-      for (const note of deletedNotes) {
-        try {
-          await noteService.deleteNote(note.id);
-          console.log('Deleted note:', note.id);
-        } catch (deleteError) {
-          console.error('Failed to delete note:', note.id, deleteError);
-        }
-      }
-      
-      for (const filepath of newFilepaths) {
-        try {
-          await noteService.linkNoteToSession(filepath, sessionId);
-          console.log('Linked new note:', filepath);
-        } catch (linkError) {
-          console.error('Failed to link note:', filepath, linkError);
-        }
-      }
-      
-      if (showToast) {
-        showToast('success', 'Session updated successfully!');
-      }
-      setTimeout(() => {
-        navigate(`/session/${sessionId}`);
-      }, 1500);
+
+      const current = sessionData.uploadedNoteFilepaths;
+      const original = originalNotes.map((note) => note.filepath).filter(Boolean);
+      const removed = originalNotes.filter((note) => !current.includes(note.filepath));
+      const added = current.filter((path) => !original.includes(path));
+      const failures =
+        (await countFailures(removed, (note) => noteService.deleteNote(note.id))) +
+        (await countFailures(added, (path) => noteService.linkNoteToSession(path, sessionId)));
+
+      warnAboutNotes(failures);
+      notify.success('Changes saved.');
+      navigate(`/session/${sessionId}`);
     } catch (error) {
-      console.error("Error updating session:", error);
-      if (showToast) {
-        showToast('error', `Error updating session: ${error.message}`);
-      }
+      logger.error('Could not update session:', error);
+      notify.error(getErrorMessage(error, "We couldn't save your changes. Please try again."));
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const handleBack = () => {
-    navigate(`/session/${sessionId}`);
-  };
-
+  // Everything is filled in already, so the steps can be opened in any order and saved from each.
   return {
-    sessionData,
-    loading,
+    ...fields,
+    goToStep: setStep,
+    status,
+    reload: loadSession,
+    wasPrivate,
     isSubmitting,
-    fieldErrors,
-    handleChange,
-    handlePasswordChange,
-    handleParticipantsChange,
-    handleTagsChange,
     handleSubmit,
     handleBack,
-    addUploadedNoteFilepath
   };
 };
 
 export const useSessionsPage = () => {
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  const fetchSessions = useCallback(async () => {
-    try {
-      setLoading(true);
-      const data = await sessionService.getAllSessions();
-      
-      const statusPriority = {
-        'ACTIVE': 1,
-        'SCHEDULED': 2,
-        'COMPLETED': 3
-      };
-      
-      const sortedData = [...data].sort((a, b) => {
-        const priorityDiff = (statusPriority[a.status] || 999) - (statusPriority[b.status] || 999);
-        if (priorityDiff !== 0) return priorityDiff;
-        
-        const dateA = new Date(`${a.year}-${a.month}-${a.day} ${a.startTime}`);
-        const dateB = new Date(`${b.year}-${b.month}-${b.day} ${b.startTime}`);
-        return dateA - dateB;
-      });
-      
-      setSessions(sortedData);
-      setError(null);
-    } catch (err) {
-      setError('Failed to fetch sessions. Please try again later.');
-      console.error("Error fetching sessions:", err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchSessions();
-  }, [fetchSessions]);
-
-  return {
-    sessions,
-    loading,
-    error,
-    refetch: fetchSessions
-  };
+  const { data: sessions, status, reload: refetch } = useLoad(loadAllSessions, [], 'sessions');
+  return { sessions, status, refetch };
 };
