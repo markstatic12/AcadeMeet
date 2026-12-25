@@ -1,0 +1,58 @@
+/* Resting places and small loops for the living cat. The rest is timed in catLife.js. */
+.cat-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.cat-head-pose {
+  transform-box: fill-box;
+  transform-origin: 50% 95%;
+}
+.cat-page {
+  visibility: hidden;
+  transform-box: fill-box;
+  /* The spine, just left of the page itself. */
+  transform-origin: -5.4% 50%;
+}
+.cat-paw {
+  transform: translateY(26px);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.is-one-pawed .cat-right-paw,
+.butterfly {
+  visibility: hidden;
+}
+.cat-tail-sway {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+}
+
+.cat-lives .cat-tail-sway {
+  animation: cat-tail-sway 5.2s ease-in-out infinite;
+}
+.cat-lives .cat-breath {
+  animation: cat-breath 1.9s ease-in-out infinite alternate;
+}
+.cat-lives .butterfly-wings {
+  animation: butterfly-wings 0.13s ease-in-out infinite alternate;
+}
+.cat-lives .is-resting .butterfly-wings {
+  animation: butterfly-rests 0.8s ease-in-out infinite alternate;
+}
+
+@keyframes cat-tail-sway {
+  0%, 100% { transform: none; }
+  25% { transform: rotate(5deg); }
+  55% { transform: rotate(-7deg); }
+  64% { transform: rotate(-1deg); }
+  72% { transform: rotate(-6deg); }
+}
+@keyframes cat-breath {
+  to { transform: translateY(0.5px); }
+}
+@keyframes butterfly-rests {
+  to { transform: scaleX(0.65); }
+}
+@keyframes butterfly-wings {
+  to { transform: scaleX(0.3); }
+}

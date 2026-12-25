@@ -1,23 +1,22 @@
-import React from 'react';
+import { cn } from '../../lib/cn';
 
-export const Badge = ({ children, variant = 'default', size = 'md', className = '' }) => {
-  const variants = {
-    default: 'bg-gray-800 text-gray-300 border border-gray-700',
-    primary: 'bg-indigo-600/20 text-indigo-300 border border-indigo-500/30',
-    success: 'bg-green-600/20 text-green-300 border border-green-500/30',
-    warning: 'bg-yellow-600/20 text-yellow-300 border border-yellow-500/30',
-    danger: 'bg-red-600/20 text-red-300 border border-red-500/30',
-  };
-
-  const sizes = {
-    sm: 'px-2 py-0.5 text-xs',
-    md: 'px-3 py-1 text-sm',
-    lg: 'px-4 py-1.5 text-base',
-  };
-
-  return (
-    <span className={`inline-flex items-center rounded-full font-medium ${variants[variant]} ${sizes[size]} ${className}`}>
-      {children}
-    </span>
-  );
+const TONES = {
+  neutral: 'bg-canvas text-ink-soft',
+  brand: 'bg-brand-50 text-brand-700',
+  green: 'bg-green-50 text-green-600',
+  amber: 'bg-amber-50 text-amber-600',
+  red: 'bg-red-50 text-red-600',
 };
+
+export const Badge = ({ tone = 'neutral', icon: Icon, className, children }) => (
+  <span
+    className={cn(
+      'inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-semibold',
+      TONES[tone],
+      className,
+    )}
+  >
+    {Icon && <Icon className="h-3 w-3" aria-hidden />}
+    {children}
+  </span>
+);

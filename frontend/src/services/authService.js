@@ -1,4 +1,5 @@
 import api from './apiClient';
+import { getErrorMessage } from '../lib/errors';
 import logger from '../utils/logger';
 
 export const authService = {
@@ -26,7 +27,7 @@ export const authService = {
       logger.debug('Signup successful');
       return response.data;
     } catch (error) {
-      const message = error.response?.data?.message || error.message || 'Signup failed';
+      const message = getErrorMessage(error, "We couldn't create your account. Please try again.");
       logger.error('Signup error:', message);
       throw new Error(message);
     }
@@ -42,7 +43,7 @@ export const authService = {
       logger.debug('Login successful');
       return response.data;
     } catch (error) {
-      const message = error.response?.data?.message || error.message || 'Login failed';
+      const message = getErrorMessage(error, "We couldn't log you in. Please try again.");
       logger.error('Login error:', message);
       throw new Error(message);
     }

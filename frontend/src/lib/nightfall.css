@@ -1,0 +1,40 @@
+/* See nightfall.js, which sets data-sky while the page changes. */
+[data-sky]::view-transition-group(root),
+[data-sky]::view-transition-old(root),
+[data-sky]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+[data-sky='night']::view-transition-new(root),
+[data-sky='dawn']::view-transition-new(root) {
+  animation: night-spreads 950ms cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+[data-sky='morning']::view-transition-old(root) {
+  z-index: 1;
+  animation: night-spreads 800ms cubic-bezier(0.8, 0, 0.4, 1) reverse both;
+}
+/* The card comes up once the night has reached it. `translate` leaves its own slide alone. */
+[data-sky='night'] .auth-panel {
+  animation: night-card-rises 600ms cubic-bezier(0.16, 1, 0.3, 1) 340ms backwards;
+}
+
+/* In and out of the app, the study house is one and the same house on both sides. */
+[data-house] .auth-house,
+[data-house] .banner-house {
+  view-transition-name: study-house;
+}
+[data-house] .house-ground {
+  visibility: hidden;
+}
+[data-house]::view-transition-group(study-house) {
+  animation-duration: 950ms;
+  animation-timing-function: cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+@keyframes night-spreads {
+  from { clip-path: circle(0 at var(--night-x) var(--night-y)); }
+  to { clip-path: circle(var(--night-reach) at var(--night-x) var(--night-y)); }
+}
+@keyframes night-card-rises {
+  from { opacity: 0; translate: 0 90px; }
+}

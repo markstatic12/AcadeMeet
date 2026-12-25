@@ -22,10 +22,8 @@ export const sessionService = {
       password: resolvedType === 'PUBLIC' ? null : sessionData.password
     };
 
-    console.log('Creating session with data:', submissionData);
 
     const response = await api.post(API_BASE, submissionData);
-    console.log('Response status:', response.status);
     
     return response.data;
   },
@@ -84,7 +82,6 @@ export const sessionService = {
       submissionData.password = sessionData.password;
     }
 
-    console.log('Updating session with data:', submissionData);
 
     const response = await api.put(`${API_BASE}/${sessionId}`, submissionData);
     return response.data;

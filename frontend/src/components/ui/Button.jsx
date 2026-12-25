@@ -1,59 +1,74 @@
-import React, { forwardRef } from 'react';
-import { LoadingIcon } from '../../icons';
+import { Link } from 'react-router-dom';
+import { SpinnerIcon } from '../../icons';
+import { cn } from '../../lib/cn';
+import './hoverFill.css';
 
-const buttonVariants = {
-  primary: 'bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg shadow-indigo-500/30',
-  secondary: 'bg-gray-700 hover:bg-gray-600 text-white border border-gray-600',
-  ghost: 'bg-transparent hover:bg-gray-700/50 text-gray-300 hover:text-white border border-gray-700',
-  danger: 'bg-red-600 hover:bg-red-700 text-white shadow-lg shadow-red-500/30',
-  success: 'bg-green-600 hover:bg-green-700 text-white shadow-lg shadow-green-500/30',
+const VARIANTS = {
+  primary: 'bg-brand-600 text-white hover:bg-brand-700',
+  secondary: 'border border-control bg-surface text-ink hover:border-brand-600 hover:bg-brand-50 hover:text-brand-700',
+  ghost: 'text-ink-soft hover:bg-brand-50 hover:text-brand-700',
+  danger: 'bg-red-600 text-white hover:bg-red-700',
 };
 
-const buttonSizes = {
-  sm: 'px-3 py-2 text-sm',
-  md: 'px-4 py-3',
-  lg: 'px-6 py-4 text-lg',
+const SIZES = {
+  sm: 'h-10 px-4',
+  md: 'h-11 px-5',
 };
 
-export const Button = forwardRef(({ 
-  children, 
-  className = '', 
-  variant = 'primary', 
+/** Pass `to` to render a router link that looks like a button. */
+export const Button = ({
+  variant = 'primary',
   size = 'md',
+  icon: Icon,
   loading = false,
   disabled = false,
-  icon: Icon,
-  iconPosition = 'left',
-  ...props 
-}, ref) => {
-  const baseStyles = 'font-semibold rounded-lg transition-all duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-gray-900 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2';
-  
-  const variantStyles = buttonVariants[variant] || buttonVariants.primary;
-  const sizeStyles = buttonSizes[size] || buttonSizes.md;
-  
+  type = 'button',
+  to,
+  className,
+  children,
+  ...props
+}) => {
+  const classes = cn(
+    'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-colors',
+    'disabled:cursor-not-allowed disabled:opacity-50',
+    VARIANTS[variant],
+    SIZES[size],
+    className,
+  );
+  const content = (
+    <>
+      {loading ? <SpinnerIcon className="h-4 w-4 animate-spin" aria-hidden /> : Icon && <Icon className="h-4 w-4" aria-hidden />}
+      {children}
+    </>
+  );
+
+  if (to) {
+    return (
+      <Link to={to} className={classes} {...props}>
+        {content}
+      </Link>
+    );
+  }
   return (
-    <button
-      ref={ref}
-      className={`${baseStyles} ${variantStyles} ${sizeStyles} ${className}`}
-      disabled={loading || disabled}
-      {...props}
-    >
-      {loading ? (
-        <>
-          <LoadingIcon className="w-5 h-5 animate-spin" />
-          <span>Loading...</span>
-        </>
-      ) : (
-        <>
-          {Icon && iconPosition === 'left' && <Icon className="w-5 h-5" />}
-          {children}
-          {Icon && iconPosition === 'right' && <Icon className="w-5 h-5" />}
-        </>
-      )}
+    <button type={type} disabled={disabled || loading} aria-busy={loading || undefined} className={classes} {...props}>
+      {content}
     </button>
   );
-});
+};
 
-Button.displayName = 'Button';
-
-export default Button;
+/** Icon-only button. `label` is required: it is what screen readers and tooltips show. */
+export const IconButton = ({ icon: Icon, label, className, children, type = 'button', ...props }) => (
+  <button
+    type={type}
+    aria-label={label}
+    title={label}
+    className={cn(
+      'relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-soft transition-colors hover:bg-brand-50 hover:text-ink',
+      className,
+    )}
+    {...props}
+  >
+    <Icon className="h-5 w-5" aria-hidden />
+    {children}
+  </button>
+);

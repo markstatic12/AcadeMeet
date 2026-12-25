@@ -1,0 +1,215 @@
+/* ---------- The frame ---------- */
+
+/* The yellow shape that marks where you are. It ends exactly where the page begins. */
+.nav-pill {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 48px;
+  isolation: isolate;
+  transition: transform 460ms cubic-bezier(0.34, 1.3, 0.5, 1);
+}
+.nav-pill::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 24px 0 0 24px;
+  background: theme('colors.sun.400');
+  content: '';
+}
+
+/* A line under the top bar once something has scrolled behind it. */
+@supports (animation-timeline: scroll()) {
+  .app-topbar {
+    border-bottom: 1px solid transparent;
+    animation: topbar-line linear both;
+    animation-timeline: scroll(root);
+    animation-range: 0 40px;
+  }
+}
+@keyframes topbar-line {
+  to {
+    border-color: theme('colors.line');
+  }
+}
+
+/* ---------- From one screen to the next; see lib/pageTurn.js ---------- */
+
+[data-turn] .app-sidebar {
+  view-transition-name: app-sidebar;
+}
+[data-turn] .app-topbar {
+  view-transition-name: app-topbar;
+}
+[data-turn] .app-bottomnav {
+  view-transition-name: app-bottomnav;
+}
+[data-turn] [data-lands='date'] {
+  view-transition-name: session-date;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+[data-turn]::view-transition-old(root) {
+  animation: page-leaves 140ms ease-in both;
+}
+[data-turn]::view-transition-new(root) {
+  animation: page-enters 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both;
+}
+[data-turn]::view-transition-group(app-sidebar),
+[data-turn]::view-transition-group(app-topbar),
+[data-turn]::view-transition-group(app-bottomnav) {
+  z-index: 2;
+  animation: none;
+}
+/* These are not replaced, so only the live one is drawn. The pill slides inside it. */
+[data-turn]::view-transition-old(app-sidebar),
+[data-turn]::view-transition-old(app-topbar),
+[data-turn]::view-transition-old(app-bottomnav) {
+  display: none;
+}
+[data-turn]::view-transition-new(app-sidebar),
+[data-turn]::view-transition-new(app-topbar),
+[data-turn]::view-transition-new(app-bottomnav) {
+  animation: none;
+}
+[data-turn]::view-transition-group(session-date) {
+  z-index: 1;
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.3, 0.9, 0.3, 1);
+}
+
+@keyframes page-leaves {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-enters {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* ---------- Coming in after logging in, once ---------- */
+
+[data-arriving] .arrives {
+  animation: arrives-from-below 700ms cubic-bezier(0.16, 1, 0.3, 1) calc(420ms + var(--order, 0) * 75ms) backwards;
+}
+[data-arriving] .arrives.is-nav {
+  animation-name: arrives-from-left;
+}
+@keyframes arrives-from-below {
+  from {
+    opacity: 0;
+    transform: translateY(44px);
+  }
+}
+@keyframes arrives-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-44px);
+  }
+}
+
+/* ---------- The banner under the sky ---------- */
+
+.sky-banner {
+  --u: 1.4px;
+  position: relative;
+  border-radius: 28px;
+}
+.sky-ground {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: calc(6.7 * var(--u));
+}
+/* The house and the cat stay inside the banner. */
+.banner-front {
+  position: absolute;
+  inset: 0 0 1px;
+  overflow: hidden;
+  border-radius: 28px;
+  pointer-events: none;
+}
+.banner-house {
+  position: absolute;
+  right: calc(24px - 24 * var(--u));
+  bottom: 0;
+  width: calc(139.2 * var(--u));
+  height: calc(88 * var(--u));
+  overflow: visible;
+}
+@media (min-width: 640px) {
+  .sky-banner {
+    --u: 2.1px;
+  }
+  /* Beside the house, which is 91 units wide and 76px from the edge. */
+  .banner-text {
+    max-width: calc(100% - 92px - 91 * var(--u));
+  }
+  .banner-house {
+    right: calc(76px - 24 * var(--u));
+  }
+}
+
+/* ---------- Cats in empty places ---------- */
+
+.cat-picture {
+  overflow: visible;
+}
+.cat-picture-head {
+  animation: cat-picture-up 620ms cubic-bezier(0.3, 1.3, 0.5, 1) backwards;
+}
+.cat-picture.is-asleep .cat-eyes {
+  transform: scaleY(0.07);
+}
+@keyframes cat-picture-up {
+  from {
+    transform: translateY(12px);
+  }
+}
+
+/* ---------- Lists and steps ---------- */
+
+/* Rows follow each other in when a list is filled or changed, never on a screen you come back to. */
+.swaps-in > * {
+  animation: rise 340ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.swaps-in > :nth-child(2) {
+  animation-delay: 45ms;
+}
+.swaps-in > :nth-child(3) {
+  animation-delay: 90ms;
+}
+.swaps-in > :nth-child(4) {
+  animation-delay: 135ms;
+}
+.swaps-in > :nth-child(n + 5) {
+  animation-delay: 180ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+.stepper-line {
+  position: absolute;
+  top: 16px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 9999px;
+  background: theme('colors.brand.200');
+}
+.stepper-line span {
+  display: block;
+  height: 100%;
+  background: theme('colors.brand.600');
+  transform-origin: 0 50%;
+  transition: transform 500ms cubic-bezier(0.4, 0, 0.2, 1);
+}

@@ -1,279 +1,114 @@
+@import '@fontsource-variable/figtree';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Notification Bell Animations - Enhanced */
-@keyframes bell-shake {
-  0%, 100% { transform: rotate(0deg); }
-  15% { transform: rotate(-12deg); }
-  30% { transform: rotate(12deg); }
-  45% { transform: rotate(-8deg); }
-  60% { transform: rotate(8deg); }
-  75% { transform: rotate(-4deg); }
-  90% { transform: rotate(4deg); }
-}
-
-@keyframes bell-click {
-  0% { transform: scale(1); }
-  50% { transform: scale(0.85); }
-  100% { transform: scale(1); }
-}
-
-@keyframes bell-pulse {
-  0%, 100% { 
-    box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.4);
-  }
-  50% { 
-    box-shadow: 0 0 0 8px rgba(99, 102, 241, 0);
-  }
-}
-
-.bell-shake {
-  animation: bell-shake 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97);
-}
-
-.bell-click {
-  animation: bell-click 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.bell-pulse {
-  animation: bell-pulse 2s infinite;
-}
-
-/* Hero Sweep Effect */
-@keyframes hero-sweep {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-.hero-sweep {
-  animation: hero-sweep 1.5s ease-in-out;
-}
-
-/* Calendar Modal Animation */
-@keyframes modal-fade-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.modal-fade-in {
-  animation: modal-fade-in 0.2s ease-out;
-}
-
-/* Fix autofill white background - MUST be before other styles */
-input:-webkit-autofill,
-input:-webkit-autofill:hover,
-input:-webkit-autofill:focus,
-input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.05) inset !important;
-  -webkit-text-fill-color: white !important;
-  transition: background-color 5000s ease-in-out 0s !important;
-  caret-color: white !important;
-}
-
-/* For Firefox */
-input:-moz-autofill,
-input:-moz-autofill-preview {
-  background-color: rgba(255, 255, 255, 0.05) !important;
-  color: white !important;
-}
-
-/* Custom Animations */
-@layer utilities {
-  /* Fade In Animation */
-  @keyframes fadeIn {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  .animate-fadeIn {
-    animation: fadeIn 0.6s ease-out;
-  }
-
-  /* Slide Down Animation */
-  @keyframes slideDown {
-    from {
-      opacity: 0;
-      transform: translateY(-20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-slideDown {
-    animation: slideDown 0.6s ease-out;
-  }
-
-  /* Slide Up Animation */
-  @keyframes slideUp {
-    from {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-slideUp {
-    animation: slideUp 0.6s ease-out 0.2s both;
-  }
-
-  /* Slide Up with Fade - No Flash */
-  @keyframes slideUpFade {
-    from {
-      opacity: 0;
-      transform: translateY(16px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  /* Slide In from Left - For sidebar active indicator */
-  @keyframes slideIn {
-    from {
-      opacity: 0;
-      transform: translateX(-10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  /* Pulse Animation for Buttons */
-  @keyframes pulse {
-    0%, 100% {
-      opacity: 1;
-    }
-    50% {
-      opacity: 0.8;
-    }
-  }
-
-  /* Scale on Hover */
-  .hover-scale {
-    transition: transform 0.2s ease-in-out;
-  }
-
-  .hover-scale:hover {
-    transform: scale(1.02);
-  }
-
-  /* Shake Animation for Errors */
-  @keyframes shake {
-    0%, 100% {
-      transform: translateX(0);
-    }
-    10%, 30%, 50%, 70%, 90% {
-      transform: translateX(-5px);
-    }
-    20%, 40%, 60%, 80% {
-      transform: translateX(5px);
-    }
-  }
-
-  .animate-shake {
-    animation: shake 0.5s ease-in-out;
-  }
-
-  /* Sweep animation on mount */
-  @keyframes sweepOnce {
-    0% {
-      transform: translateX(-100%);
-    }
-    100% {
-      transform: translateX(100%);
-    }
-  }
-
-  .animate-sweepOnce {
-    animation: sweepOnce 1.2s ease-in-out;
-  }
-
-  /* Fade and Slide Up for Tab Content */
-  @keyframes fadeSlideUp {
-    0% {
-      opacity: 0;
-      transform: translateY(20px);
-    }
-    100% {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  .animate-fadeSlideUp {
-    animation: fadeSlideUp 0.5s ease-out;
-  }
-}
-
-/* Smooth Scrolling */
 @layer base {
-  * {
-    @apply transition-colors duration-200;
-  }
-  
   html {
-    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
-  /* Force left-to-right typing globally to mitigate any accidental RTL/inversion */
-  body, input, textarea, [contenteditable="true"], [contenteditable] {
-    direction: ltr !important;
-    unicode-bidi: normal !important;
-    text-align: left;
+  /* Pages inside the app must not shift sideways when only some of them scroll. */
+  html:has([data-app-shell]) {
+    scrollbar-gutter: stable;
   }
 
-  /* Beautiful purple scrollbars (WebKit) */
-  .custom-scrollbar::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-track {
-    background: #0a0a14; /* match sidebar dark background */
-    border-radius: 9999px;
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb {
-    background: #6366f1; /* indigo-500 - matches navbar */
-    border-radius: 9999px;
-    border: 2px solid #0a0a14; /* creates padding effect */
-  }
-  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: #4f46e5; /* indigo-600 - darker on hover */
+  body {
+    @apply bg-canvas font-sans text-base text-ink antialiased;
   }
 
-  /* Firefox */
-  .custom-scrollbar {
-    scrollbar-width: thin;
-    scrollbar-color: #6366f1 #0a0a14; /* thumb color, track color */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 
-  /* Hide scrollbar while maintaining scroll functionality */
-  .scrollbar-hide::-webkit-scrollbar {
+  :focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-brand-600;
+  }
+
+  /* A thick, round, purple scrollbar everywhere. Boxes that scroll inside a page get a slimmer one. */
+  ::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+  }
+  html::-webkit-scrollbar {
+    width: 18px;
+  }
+  ::-webkit-scrollbar-track {
+    @apply bg-brand-100;
+  }
+  ::-webkit-scrollbar-thumb {
+    @apply rounded-full border-solid border-brand-100 bg-brand-600;
+    border-width: 3px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-brand-700;
+  }
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-color: theme('colors.brand.600') theme('colors.brand.100');
+    }
+  }
+
+  ::selection {
+    @apply bg-brand-200;
+  }
+
+  /* The element names are needed to win over Tailwind's own paler grey. */
+  input::placeholder,
+  textarea::placeholder {
+    @apply text-ink-faint opacity-100;
+  }
+
+  /* Keep browser autofill on the white field instead of the default yellow. */
+  input:-webkit-autofill {
+    -webkit-box-shadow: 0 0 0 1000px theme('colors.surface') inset;
+    -webkit-text-fill-color: theme('colors.ink.DEFAULT');
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+
+    /* Spinners still need to show that something is happening. */
+    .animate-spin {
+      animation-duration: 2s !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* For short rows that rarely need to scroll, such as tabs on a phone. */
+  .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
-  .scrollbar-hide {
-    -ms-overflow-style: none; /* IE and Edge */
-    scrollbar-width: none; /* Firefox */
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@layer components {
+  /* Shared look of every text-like control. Those with several lines use `rounded-xl` instead of the pill. */
+  .control {
+    @apply block w-full rounded-full border border-control bg-surface px-4 text-base text-ink transition-colors;
+  }
+  .control:hover:not(:disabled) {
+    @apply border-ink-soft;
+  }
+  .control:focus,
+  .control[aria-expanded='true'] {
+    @apply border-brand-600 outline outline-2 outline-offset-0 outline-brand-200;
+  }
+  .control[aria-invalid='true'] {
+    @apply border-red-600;
+  }
+  .control:disabled {
+    @apply cursor-not-allowed bg-canvas text-ink-faint;
   }
 }

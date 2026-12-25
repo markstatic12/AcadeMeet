@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import api from '../services/apiClient';
+import { clearCache } from '../lib/screenCache';
 import { authService } from '../services/authService';
 import logger from '../utils/logger';
 
@@ -14,7 +15,9 @@ const fetchUserData = async () => {
     if (error.response?.status === 401) {
       logger.debug('User not authenticated (401)');
     } else {
+      // Not an answer about who this is, so a dropped connection does not sign anyone out.
       logger.debug('Error fetching user data:', error.message);
+      return undefined;
     }
     return null;
   }
@@ -46,7 +49,7 @@ export const UserProvider = ({ children }) => {
           yearLevel: userData.yearLevel,
           bio: userData.bio,
         });
-      } else {
+      } else if (userData === null) {
         setCurrentUser(null);
       }
       setLoading(false);
@@ -56,6 +59,7 @@ export const UserProvider = ({ children }) => {
   }, [location.pathname]);
 
   const login = async (userData) => {
+    clearCache();
     const fullUserData = await fetchUserData();
     if (fullUserData) {
       setCurrentUser({
@@ -82,13 +86,14 @@ export const UserProvider = ({ children }) => {
     }
   };
 
+  /** Ends the session. Go to /login afterwards, which is where the student stops being known here. */
   const logout = async () => {
     try {
       await authService.logout();
     } catch (error) {
       logger.error('Logout error:', error);
     }
-    setCurrentUser(null);
+    clearCache();
   };
 
   // Kept for backward compatibility but returns null

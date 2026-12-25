@@ -1,145 +1,130 @@
-import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useUser } from '../context/UserContext';
+import { useNightfall } from '../lib/nightfall';
 import { authService } from './authService';
+
+/** Where to go after signing in: the search made on the home page, or the dashboard. */
+const useDestination = () => useLocation().state?.from ?? '/dashboard';
 
 // Login Page Logic Hook
 export const useLoginPage = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const { login, isAuthenticated } = useUser();
-
-  // Redirect to dashboard if already logged in
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/dashboard');
-    }
-  }, [isAuthenticated, navigate]);
+  const goTo = useNightfall();
+  const destination = useDestination();
+  const { login } = useUser();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const button = e.nativeEvent.submitter ?? e.currentTarget;
     setError('');
     setLoading(true);
-    
+
     try {
       const response = await authService.login(email, password);
-      console.log('Login successful:', response);
-      
       await login(response);
-      navigate('/dashboard');
+      goTo(destination, button, { replace: true });
     } catch (err) {
       console.error('Login failed:', err);
       setError(err.message || 'Login failed. Please try again.');
-    } finally {
       setLoading(false);
     }
-  };
-
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
   };
 
   return {
     email,
     password,
-    showPassword,
     error,
     loading,
     setEmail,
     setPassword,
     handleSubmit,
-    togglePasswordVisibility
   };
 };
 
-// Signup Page Logic Hook
+const isEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+const MIN_PASSWORD = 6;
+
+/** What still needs fixing in each signup step, as `{ field: message }`. */
+const checkAccount = ({ email, password }) => ({
+  ...(!isEmail(email) && { email: 'Enter your email, like name@example.com.' }),
+  ...(password.length < MIN_PASSWORD && { password: `Use at least ${MIN_PASSWORD} characters.` }),
+});
+const checkStudent = ({ name, program, yearLevel }) => ({
+  ...(name.trim().length < 2 && { name: 'Enter your name.' }),
+  ...(!program && { program: 'Choose your program.' }),
+  ...(!yearLevel && { yearLevel: 'Choose your year level.' }),
+});
+
+/** Two steps: the login details, then who the student is. Nothing is sent until the end. */
 export const useSignupPage = () => {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [program, setProgram] = useState('');
-  const [yearLevel, setYearLevel] = useState('');
-  const [error, setError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [step, setStep] = useState(1);
+  const [form, setForm] = useState({ email: '', password: '', name: '', program: '', yearLevel: '' });
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
   const [loading, setLoading] = useState(false);
-  const navigate = useNavigate();
-  const { login, isAuthenticated } = useUser();
+  const goTo = useNightfall();
+  const destination = useDestination();
+  const { login } = useUser();
 
-  // Redirect to dashboard if already logged in
-  useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/dashboard');
-    }
-  }, [isAuthenticated, navigate]);
+  const setField = (field, value) => {
+    setForm((current) => ({ ...current, [field]: value }));
+    setErrors((current) => ({ ...current, [field]: undefined }));
+  };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
+  /** Shows the problems and moves focus to the first one. True when there are none. */
+  const passes = (found, formElement) => {
+    setErrors(found);
+    const isValid = Object.keys(found).length === 0;
+    if (!isValid) requestAnimationFrame(() => formElement.querySelector('[aria-invalid="true"]')?.focus());
+    return isValid;
+  };
 
-    // Validation
-    if (password !== confirmPassword) {
-      setError('Passwords do not match');
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const button = event.nativeEvent.submitter ?? event.currentTarget;
+    setFormError('');
+
+    if (step === 1) {
+      if (passes(checkAccount(form), event.currentTarget)) setStep(2);
       return;
     }
-
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters long');
-      return;
-    }
+    if (!passes(checkStudent(form), event.currentTarget)) return;
 
     setLoading(true);
-
     try {
-      const response = await authService.signup(name, email, password, program, yearLevel);
-      
-      console.log('Signup successful:', response);
-      
-      // Auto-login after successful signup
-      login(response);
-      navigate('/dashboard');
+      const response = await authService.signup(form.name.trim(), form.email.trim(), form.password, form.program, form.yearLevel);
+      await login(response);
+      goTo(destination, button, { replace: true });
     } catch (err) {
-      console.error('Signup failed:', err);
-      setError(err.message || 'Signup failed. Please try again.');
-    } finally {
       setLoading(false);
+      if (/email/i.test(err.message)) {
+        // The email is on the first step, so take them back to it.
+        setErrors({
+          email: /exist/i.test(err.message) ? 'This email already has an account. Try logging in.' : err.message,
+        });
+        setStep(1);
+      } else {
+        setFormError(err.message);
+      }
     }
   };
 
-  const togglePasswordVisibility = () => {
-    setShowPassword(!showPassword);
-  };
-
-  const toggleConfirmPasswordVisibility = () => {
-    setShowConfirmPassword(!showConfirmPassword);
-  };
+  const answered = 5 - Object.keys({ ...checkAccount(form), ...checkStudent(form) }).length;
 
   return {
-    name,
-    email,
-    password,
-    confirmPassword,
-    showPassword,
-    showConfirmPassword,
-    program,
-    yearLevel,
-    error,
-    success,
+    step,
+    form,
+    errors,
+    formError,
     loading,
-    setName,
-    setEmail,
-    setPassword,
-    setConfirmPassword,
-    setProgram,
-    setYearLevel,
+    // Two rooms are lit from the start, then one more for each answer.
+    lit: 2 + answered,
+    setField,
+    goBack: () => setStep(1),
     handleSubmit,
-    togglePasswordVisibility,
-    toggleConfirmPasswordVisibility
   };
 };
